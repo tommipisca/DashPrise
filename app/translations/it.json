@@ -55,5 +55,9 @@
   "home.card.devices.desc": "Stampanti e apparecchiature condivise.",
   "dashboard.site_list": "Elenco siti",
 
-  "lang.switch_label": "Lingua"
+  "lang.switch_label": "Lingua",
+
+  "theme.switch_label": "Tema",
+  "theme.light": "Chiaro",
+  "theme.dark": "Scuro"
 }

@@ -14,7 +14,7 @@
        "coming soon" placeholders (a <div>, not a link, so they're out of the
        tab order). The section list comes from routers/dashboard.py. #}
     <section aria-labelledby="sections-heading">
-      <h2 id="sections-heading">{{ t('home.sections_heading') }}</h2>
+      <h2 id="sections-heading" class="eyebrow">{{ t('home.sections_heading') }}</h2>
       <ul class="dash-cards">
         {% for section in sections %}
           <li>

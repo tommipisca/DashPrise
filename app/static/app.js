@@ -346,6 +346,8 @@ function buildFacilityListItem(facility, { withAcknowledge = false } = {}) {
   const item = document.createElement("li");
   item.className = "facility-card";
   item.dataset.facilityId = facility.id;
+  // Drives the status-coloured left rail on the card (see style.css).
+  item.dataset.status = facility.status;
 
   const dot = document.createElement("span");
   dot.className = `status-dot ${STATUS_VISUAL_CLASS[facility.status]}`;

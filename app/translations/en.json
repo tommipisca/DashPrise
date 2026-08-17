@@ -55,5 +55,9 @@
   "home.card.devices.desc": "Shared printers and equipment.",
   "dashboard.site_list": "Site list",
 
-  "lang.switch_label": "Language"
+  "lang.switch_label": "Language",
+
+  "theme.switch_label": "Theme",
+  "theme.light": "Light",
+  "theme.dark": "Dark"
 }

@@ -1,16 +1,16 @@
 {# Language switcher — a plain POST form, so it works with no JavaScript
-   (same progressive-enhancement approach as logout). Included both in the
-   header (when logged in) and on the login page (logged out), so the choice
-   is always reachable. `request`, `locale`, `supported_locales` and `t` all
-   come from the i18n context processor (app/templating.py). #}
-<form class="lang-switch" method="post" action="/language" aria-label="{{ t('lang.switch_label') }}">
+   (same segmented-control styling as the theme switcher, .seg-switch).
+   Included in the header (logged in) and on the login page (logged out), so
+   the choice is always reachable. `request`, `locale`, `supported_locales`
+   and `t` come from the i18n context processor (app/templating.py). #}
+<form class="seg-switch" method="post" action="/language" aria-label="{{ t('lang.switch_label') }}">
   <input type="hidden" name="next" value="{{ request.url.path }}">
   {% for loc in supported_locales %}
     <button
       type="submit"
       name="lang"
       value="{{ loc }}"
-      class="lang-switch__btn{% if loc == locale %} is-current{% endif %}"
+      class="seg-switch__btn seg-switch__btn--text{% if loc == locale %} is-current{% endif %}"
       {% if loc == locale %}aria-current="true"{% endif %}
     >{{ loc | upper }}</button>
   {% endfor %}

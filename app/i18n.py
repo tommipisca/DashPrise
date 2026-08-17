@@ -26,6 +26,11 @@ DEFAULT_LOCALE = "en"
 # Name of the cookie the language switcher sets (see routers/language.py).
 LOCALE_COOKIE = "lang"
 
+# The theme override cookie (routers/theme.py). When absent, the UI follows
+# the OS via CSS prefers-color-scheme; "light"/"dark" force one explicitly.
+THEME_COOKIE = "theme"
+SUPPORTED_THEMES = ("light", "dark")
+
 _TRANSLATIONS_DIR = Path(__file__).parent / "translations"
 
 
@@ -93,6 +98,13 @@ def resolve_locale(request) -> str:
         cookie_value=request.cookies.get(LOCALE_COOKIE),
         accept_language=request.headers.get("accept-language"),
     )
+
+
+def resolve_theme(request):
+    """The explicit theme override from the cookie ("light"/"dark"), or None
+    to let the UI follow the OS (CSS prefers-color-scheme)."""
+    theme = request.cookies.get(THEME_COOKIE)
+    return theme if theme in SUPPORTED_THEMES else None
 
 
 def _lookup(locale: str, key: str):

@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="{{ locale }}">
+<html lang="{{ locale }}"{% if theme %} data-theme="{{ theme }}"{% endif %}>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
   <title>{% block title %}DashPrise{% endblock %}</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
@@ -14,14 +15,18 @@
   <header class="site-header">
     <div class="site-header__inner">
       <a class="brand" href="/dashboard">
+        <span class="brand__mark" aria-hidden="true"></span>
         <span class="brand__name">DashPrise</span>
       </a>
-      <div class="header-user">
-        <span class="header-user__name">{{ user.full_name }}</span>
-        <span class="header-user__role">{{ t('role.' + user.role.value) }}</span>
+      <div class="site-header__controls">
+        <span class="header-user">
+          <span class="header-user__name">{{ user.full_name }}</span>
+          <span class="header-user__role">{{ t('role.' + user.role.value) }}</span>
+        </span>
+        {% include "_theme_toggle.html" %}
         {% include "_language_toggle.html" %}
         <form method="post" action="/logout">
-          <button type="submit" class="btn btn-secondary">{{ t('nav.logout') }}</button>
+          <button type="submit" class="btn btn-secondary btn-sm">{{ t('nav.logout') }}</button>
         </form>
       </div>
     </div>

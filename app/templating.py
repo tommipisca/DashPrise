@@ -16,7 +16,13 @@ by hand. That injected context is:
 
 from fastapi.templating import Jinja2Templates
 
-from .i18n import SUPPORTED_LOCALES, catalog_for, resolve_locale, translate
+from .i18n import (
+    SUPPORTED_LOCALES,
+    catalog_for,
+    resolve_locale,
+    resolve_theme,
+    translate,
+)
 
 
 def _i18n_context(request) -> dict:
@@ -26,6 +32,8 @@ def _i18n_context(request) -> dict:
         "supported_locales": SUPPORTED_LOCALES,
         "t": lambda key, **params: translate(locale, key, **params),
         "catalog": catalog_for(locale),
+        # Explicit theme override ("light"/"dark") or None to follow the OS.
+        "theme": resolve_theme(request),
     }
 
 
