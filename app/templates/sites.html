@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}DashPrise — {{ t('dashboard.sites') }}{% endblock %}
+
+{% block content %}
+  <p class="back-link-wrap">
+    <a class="back-link" href="/dashboard">&larr; {{ t('home.back') }}</a>
+  </p>
+
+  <section class="hero hero--compact">
+    <h1>{{ t('dashboard.sites') }}</h1>
+  </section>
+
+  {# The facility map + list, moved here from the (now card-based) landing
+     page. app.js's facility module keys off #facility-module, so it only
+     boots — and only opens the /ws/facilities WebSocket — on this page. The
+     map's regions are focusable SVG <path>s (role="button" + tabindex, not
+     real <button>s), so keyboard/screen-reader support is wired up in
+     app.js; see _italy_map.html and app.js. #}
+  <div id="facility-module" class="facility-module" data-role="manager">
+    <section aria-labelledby="region-map-heading">
+      <h2 id="region-map-heading">{{ t('dashboard.sites_by_region') }}</h2>
+      <p class="module-hint">{{ t('dashboard.map_hint') }}</p>
+      <div class="region-map" role="group" aria-label="{{ t('dashboard.sites_by_region') }}">
+        {% include "_italy_map.html" %}
+      </div>
+      <p class="map-credit">
+        {{ t('dashboard.map_credit_prefix') }}
+        <a href="https://mapsvg.com/maps/italy">MapSVG</a>,
+        {{ t('dashboard.map_credit_license') }}
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+      </p>
+    </section>
+
+    <section aria-labelledby="facility-list-heading">
+      <div class="facility-list-heading">
+        <h2 id="facility-list-heading">{{ t('dashboard.site_list') }}</h2>
+        <span class="facility-list__filter" hidden></span>
+      </div>
+      <ul class="facility-list" aria-live="polite"></ul>
+    </section>
+  </div>
+{% endblock %}

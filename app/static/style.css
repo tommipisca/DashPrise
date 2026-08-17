@@ -1,0 +1,637 @@
+/*
+  DashPrise — base stylesheet
+  Style direction: cool, professional, enterprise-tool blue — distinct from
+  PaperSieve's warm "Modern Academic" palette on purpose, since this is a
+  different kind of product (internal business tool vs. public web app).
+
+  Accessibility commitments (same bar as PaperSieve):
+  - All text/background colour pairs meet WCAG 2.1 AA contrast (>= 4.5:1 for
+    normal text, >= 3:1 for large text / UI components). Ratios verified
+    programmatically; see the comments next to each colour below.
+  - Every interactive element has a visible :focus-visible outline.
+  - Animations are disabled for users who set prefers-reduced-motion.
+  - Layout uses relative units (rem) so it respects the user's font-size
+    settings / browser zoom.
+*/
+
+/* ---------- Design tokens ---------- */
+:root {
+  --color-bg: #f5f7fa;
+  --color-surface: #ffffff;
+  --color-border: #dbe1e8;
+  --color-text: #131a2b;            /* 16.17:1 on --color-bg, 17.35:1 on white */
+  --color-text-muted: #57616f;      /* 5.85:1 on --color-bg, 6.28:1 on white */
+  --color-accent: #1d4ed8;          /* 6.24:1 on --color-bg, 6.70:1 on white */
+  --color-accent-hover: #17399e;    /* 9.93:1 on white */
+  --color-accent-contrast: #ffffff; /* 6.70:1 on --color-accent */
+  --color-focus-ring: #131a2b;
+
+  /* Facility status colours — always paired with a text label in the
+     markup (never colour alone), but still individually contrast-
+     checked for the white text/icons placed directly on them. */
+  --color-healthy: #1a7f4b;   /* 5.02:1 with white text */
+  --color-warning: #8a6300;   /* 5.43:1 with white text, 5.06:1 as text on --color-bg */
+  --color-alarm: #c0242c;     /* 5.95:1 with white text */
+
+  --font-heading: Georgia, "Times New Roman", Times, serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2.5rem;
+  --space-6: 4rem;
+
+  --max-width: 1100px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+
+  --transition-fast: 150ms ease;
+}
+
+/* ---------- Reset ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-heading);
+  line-height: 1.25;
+  margin: 0 0 var(--space-2);
+}
+
+h1 { font-size: 1.75rem; }
+h2 { font-size: 1.25rem; }
+h3 { font-size: 1.1rem; }
+
+p {
+  margin: 0 0 var(--space-3);
+}
+
+a {
+  color: var(--color-accent);
+}
+
+a:hover {
+  color: var(--color-accent-hover);
+}
+
+/* ---------- Accessibility helpers ---------- */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  top: -3rem;
+  left: var(--space-3);
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  z-index: 100;
+  transition: top var(--transition-fast);
+}
+
+.skip-link:focus {
+  top: var(--space-3);
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- Layout shell ---------- */
+.site-header {
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.site-header__inner {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.brand {
+  text-decoration: none;
+  color: var(--color-text);
+}
+
+.brand:hover {
+  color: var(--color-text);
+}
+
+.brand__name {
+  font-family: var(--font-heading);
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.header-user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.header-user__name {
+  font-weight: 600;
+}
+
+.header-user__role {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0.15rem var(--space-2);
+}
+
+/* ---------- Language switcher ---------- */
+.lang-switch {
+  display: inline-flex;
+  gap: 1px;
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.lang-switch__btn {
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: none;
+  background: var(--color-surface);
+  color: var(--color-text-muted); /* 6.28:1 on white — AA */
+  padding: 0.15rem var(--space-2);
+  cursor: pointer;
+  transition: color var(--transition-fast), background var(--transition-fast);
+}
+
+.lang-switch__btn:hover {
+  color: var(--color-text);
+}
+
+/* The active language: filled, and not a pointer target (clicking it just
+   re-sets the same cookie, so signal it's the current choice). */
+.lang-switch__btn.is-current {
+  background: var(--color-accent);
+  color: var(--color-accent-contrast); /* 6.70:1 on accent — AA */
+  cursor: default;
+}
+
+/* Login page: tuck the switcher to the top-right of the card. */
+.login-card__topbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-2);
+}
+
+main {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4);
+  width: 100%;
+}
+
+/* ---------- Hero ---------- */
+.hero--compact {
+  margin-bottom: var(--space-4);
+}
+
+.hero--compact p {
+  color: var(--color-text-muted);
+}
+
+/* ---------- Login page ---------- */
+.login-card {
+  max-width: 24rem;
+  margin: var(--space-6) auto 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-5) var(--space-4);
+  text-align: center;
+}
+
+.login-card .brand-mark {
+  font-size: 2rem;
+  margin-bottom: var(--space-1);
+}
+
+.login-card .tagline {
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-4);
+}
+
+.login-form {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.login-form .btn {
+  margin-top: var(--space-2);
+}
+
+/* ---------- Form fields ---------- */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.field label {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.field input,
+.field select {
+  font: inherit;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  width: 100%;
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-block;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.9rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-4);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.btn-primary {
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+
+.btn-primary:hover {
+  background: var(--color-accent-hover);
+  color: var(--color-accent-contrast);
+}
+
+.btn-secondary {
+  background: transparent;
+  color: var(--color-accent);
+  border: 1px solid var(--color-accent);
+}
+
+.btn-secondary:hover {
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+
+/* ---------- Alerts ---------- */
+.alert {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+  margin-bottom: var(--space-3);
+  text-align: left;
+}
+
+/* ---------- Placeholder dashboard panels ---------- */
+.placeholder-panel {
+  background: var(--color-surface);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  color: var(--color-text-muted);
+}
+
+/* ---------- Dashboard home: navigation cards ---------- */
+.dash-cards {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--space-3);
+}
+
+.dash-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  height: 100%;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  text-decoration: none;
+  color: var(--color-text);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+/* Only the linked (available) cards react to hover. */
+a.dash-card:hover {
+  border-color: var(--color-accent);
+  box-shadow: 0 2px 10px rgba(19, 26, 43, 0.10);
+  color: var(--color-text);
+}
+
+.dash-card__title {
+  font-family: var(--font-heading);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.dash-card__desc {
+  font-size: 0.9rem;
+  color: var(--color-text-muted); /* >= 4.5:1 on both surface and --color-bg */
+}
+
+/* Not-yet-built sections: dashed, muted, non-interactive. Status is never
+   colour-only — the "coming soon" badge below carries it in text too. */
+.dash-card--disabled {
+  cursor: default;
+  background: var(--color-bg);
+  border-style: dashed;
+  color: var(--color-text-muted);
+}
+
+.dash-card--disabled .dash-card__title {
+  color: var(--color-text-muted);
+}
+
+.dash-card__badge {
+  align-self: flex-start;
+  margin-top: var(--space-1);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0.1rem var(--space-2);
+}
+
+/* ---------- Back link (section pages -> home) ---------- */
+.back-link-wrap {
+  margin-bottom: var(--space-2);
+}
+
+.back-link {
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.back-link:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Facility status module ---------- */
+.facility-module {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* Manager view only: show the map and the facility list side by side
+   instead of stacked. The module's two direct <section>s (map, then
+   list) become the two grid columns; the map column is held to a
+   sensible width while the list takes the rest. align-items:start keeps
+   the shorter column from stretching to the taller one's height. The
+   gap is inherited from .facility-module above. */
+.facility-module[data-role="manager"] {
+  display: grid;
+  grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr);
+  align-items: start;
+}
+
+/* Not enough room for two columns (narrow window / tablet / phone):
+   fall back to the same stacked layout every other role uses. */
+@media (max-width: 48rem) {
+  .facility-module[data-role="manager"] {
+    grid-template-columns: 1fr;
+  }
+}
+
+.module-hint {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+/* Geographic region map: an inline SVG (see templates/_italy_map.html)
+   rather than an image/image-map, so the tracked regions can be real
+   focusable, clickable elements without any extra JS-driven hit-testing.
+   Its 6 tracked regions are plain <path role="button" tabindex="0">
+   elements — SVG has no <button>, so keyboard activation is wired up by
+   hand in app.js (handleRegionMapKeydown) rather than coming for free. */
+.region-map {
+  /* max-width bumped from 22rem to absorb the new padding so the map
+     itself stays about the same size. The padding gives a selected or
+     keyboard-focused region's near-black border room to render: when the
+     region sits at the very edge of the map, that thicker border would
+     otherwise butt right up against (and get visually clipped at) the
+     container edge. Paired with overflow:visible on the SVG below. */
+  max-width: 24rem;
+  padding: var(--space-3);
+}
+
+.italy-map {
+  width: 100%;
+  height: auto;
+  /* Let a highlighted edge region's thicker near-black selection border
+     paint outside the viewBox instead of being clipped by the SVG's
+     default overflow:hidden. The surrounding .region-map padding is what
+     gives that overflow somewhere to land. */
+  overflow: visible;
+  /* Every region gets the same hairline border regardless of fill, so
+     the country reads as one connected shape rather than a scatter of
+     tinted blobs next to untinted ones. */
+  stroke: var(--color-surface);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+/* The 14 untracked regions: present purely so the map is recognizable
+   as Italy, not interactive, not colour-coded by status. */
+.region-shape--inert {
+  fill: #c2cad4; /* decorative only — not text, so not contrast-checked */
+}
+
+/* The 6 tracked regions: coloured by worst status (classes toggled in
+   app.js's renderRegionMap), clickable, keyboard-focusable. */
+.region-shape[data-region] {
+  cursor: pointer;
+  transition: filter var(--transition-fast), stroke var(--transition-fast);
+}
+
+.region-shape[data-region]:hover {
+  filter: brightness(1.08) drop-shadow(0 2px 6px rgba(19, 26, 43, 0.35));
+}
+
+/* The selection/focus highlight is drawn by the .region-highlight
+   overlays (created in app.js) that sit on top of the whole map, so the
+   real region paths keep their white border and all we do here is drop
+   the browser's default focus rectangle. That's deliberate and still
+   accessible: the overlay's near-black border is a clearly visible focus
+   indicator, and the map is entirely JS-driven anyway, so there's no
+   non-JS state where this would leave focus unindicated. Both :focus and
+   :focus-visible are cleared: a mouse click puts the path in :focus (not
+   :focus-visible), and on an SVG element the browser's default focus
+   outline renders as a bounding-box rectangle — which is exactly the
+   rectangle we're getting rid of. */
+.region-shape[data-region]:focus,
+.region-shape[data-region]:focus-visible {
+  outline: none;
+}
+
+/* Selection/focus highlight overlays: non-interactive copies of a
+   highlighted region's outline, stroked near-black. They are the last
+   elements in the SVG so they always paint on top of every region (SVG
+   has no z-index — paint order is DOM order), which is what makes the
+   black border read as one clean, unbroken line instead of showing
+   through only where a neighbouring region happens not to repaint the
+   shared edge. pointer-events:none so they never intercept a click;
+   aria-hidden (set in app.js) so assistive tech ignores them, since the
+   real region path already carries the accessible name and pressed
+   state. */
+.region-highlight {
+  fill: none;
+  stroke: var(--color-focus-ring);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.region-shape.status-healthy { fill: var(--color-healthy); }
+.region-shape.status-warning { fill: var(--color-warning); }
+.region-shape.status-alarm { fill: var(--color-alarm); }
+
+.map-credit {
+  margin: var(--space-2) 0 0;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.map-credit a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.facility-list-heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.facility-list__filter {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.facility-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 34rem;
+}
+
+.facility-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+}
+
+.status-dot {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.status-dot.status-healthy { background: var(--color-healthy); }
+.status-dot.status-warning { background: var(--color-warning); }
+.status-dot.status-alarm { background: var(--color-alarm); }
+
+.facility-card__name {
+  font-weight: 600;
+  flex: 1;
+}
+
+.facility-card__status {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.facility-card__ack-form {
+  margin: 0;
+}
+
+.facility-card__ack-form .btn {
+  padding: var(--space-1) var(--space-3);
+  font-size: 0.8rem;
+}

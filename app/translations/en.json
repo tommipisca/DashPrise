@@ -1,0 +1,59 @@
+{
+  "a11y.skip_to_content": "Skip to main content",
+
+  "nav.logout": "Log out",
+
+  "role.manager": "Manager",
+  "role.staff": "Staff",
+  "role.field_worker": "Field worker",
+
+  "login.page_title": "Log in",
+  "login.tagline": "Sign in with your company account.",
+  "login.email": "Email",
+  "login.password": "Password",
+  "login.submit": "Log in",
+  "login.error_invalid": "Incorrect email or password.",
+
+  "dashboard.page_title": "Dashboard",
+  "dashboard.welcome": "Hi, {name}",
+  "dashboard.signed_in_as": "Signed in as {role}.",
+  "dashboard.sites_by_region": "Map",
+  "dashboard.map_hint": "Click a region to filter the list below. Colour shows the worst status among that region's sites.",
+  "dashboard.map_credit_prefix": "Region borders: map by",
+  "dashboard.map_credit_license": "licensed",
+  "dashboard.sites": "Sites",
+  "dashboard.filtered_to": "Filtered to {region}",
+  "dashboard.staff_view_title": "Staff view",
+  "dashboard.staff_placeholder": "This is where office/design-team modules will live.",
+  "dashboard.sites_needing_attention": "Sites needing attention",
+  "dashboard.no_sites_attention": "No sites currently need attention.",
+
+  "facility.take_ownership": "Take ownership",
+
+  "status.healthy": "Healthy",
+  "status.warning": "Warning",
+  "status.alarm_unattended": "Alarm — unattended",
+  "status.alarm_being_handled": "Alarm — being handled",
+
+  "severity.healthy": "Healthy",
+  "severity.warning": "Warning",
+  "severity.alarm": "Alarm",
+
+  "common.site_count": { "one": "{count} site", "other": "{count} sites" },
+  "map.region_summary": "{region}: {sites}, {status}",
+
+  "home.sections_heading": "Sections",
+  "home.coming_soon": "Coming soon",
+  "home.back": "Back to dashboard",
+  "home.card.sites.title": "Sites",
+  "home.card.sites.desc": "Live status of your sites on the map.",
+  "home.card.employees.title": "Employee status",
+  "home.card.employees.desc": "Availability, leave and who's reachable.",
+  "home.card.changelog.title": "File changelog",
+  "home.card.changelog.desc": "Who changed which shared file, and why.",
+  "home.card.devices.title": "Devices",
+  "home.card.devices.desc": "Shared printers and equipment.",
+  "dashboard.site_list": "Site list",
+
+  "lang.switch_label": "Language"
+}

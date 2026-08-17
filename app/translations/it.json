@@ -1,0 +1,59 @@
+{
+  "a11y.skip_to_content": "Salta al contenuto principale",
+
+  "nav.logout": "Esci",
+
+  "role.manager": "Manager",
+  "role.staff": "Staff",
+  "role.field_worker": "Tecnico",
+
+  "login.page_title": "Accedi",
+  "login.tagline": "Accedi con l'account aziendale.",
+  "login.email": "Email",
+  "login.password": "Password",
+  "login.submit": "Accedi",
+  "login.error_invalid": "Email o password non corretti.",
+
+  "dashboard.page_title": "Dashboard",
+  "dashboard.welcome": "Ciao, {name}",
+  "dashboard.signed_in_as": "Hai effettuato l'accesso come {role}.",
+  "dashboard.sites_by_region": "Mappa",
+  "dashboard.map_hint": "Clicca una regione per filtrare l'elenco qui sotto. Il colore mostra lo stato peggiore tra i siti di quella regione.",
+  "dashboard.map_credit_prefix": "Confini regionali: mappa di",
+  "dashboard.map_credit_license": "concessa in licenza",
+  "dashboard.sites": "Siti",
+  "dashboard.filtered_to": "Filtrato per {region}",
+  "dashboard.staff_view_title": "Vista staff",
+  "dashboard.staff_placeholder": "Qui vivranno i moduli per il team ufficio/progettazione.",
+  "dashboard.sites_needing_attention": "Siti che richiedono attenzione",
+  "dashboard.no_sites_attention": "Nessun sito richiede attenzione al momento.",
+
+  "facility.take_ownership": "Prendi in carico",
+
+  "status.healthy": "Regolare",
+  "status.warning": "Attenzione",
+  "status.alarm_unattended": "Allarme — non gestito",
+  "status.alarm_being_handled": "Allarme — in gestione",
+
+  "severity.healthy": "Regolare",
+  "severity.warning": "Attenzione",
+  "severity.alarm": "Allarme",
+
+  "common.site_count": { "one": "{count} sito", "other": "{count} siti" },
+  "map.region_summary": "{region}: {sites}, {status}",
+
+  "home.sections_heading": "Sezioni",
+  "home.coming_soon": "In arrivo",
+  "home.back": "Torna alla dashboard",
+  "home.card.sites.title": "Siti",
+  "home.card.sites.desc": "Stato in tempo reale dei tuoi siti sulla mappa.",
+  "home.card.employees.title": "Stato dipendenti",
+  "home.card.employees.desc": "Disponibilità, ferie e reperibilità.",
+  "home.card.changelog.title": "Changelog file",
+  "home.card.changelog.desc": "Chi ha modificato quale file condiviso, e perché.",
+  "home.card.devices.title": "Dispositivi",
+  "home.card.devices.desc": "Stampanti e apparecchiature condivise.",
+  "dashboard.site_list": "Elenco siti",
+
+  "lang.switch_label": "Lingua"
+}

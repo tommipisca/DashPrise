@@ -1,0 +1,10 @@
+# Development-only dependencies — NOT needed to run the app itself.
+# Install with:  pip install -r requirements-dev.txt
+
+# Unit tests (see tests/, run with: pytest)
+pytest==9.1.1
+
+# Browser smoke tests (login flow, map interaction, i18n rendering).
+# After installing, fetch the browser once:
+#   python -m playwright install chromium
+playwright==1.62.0

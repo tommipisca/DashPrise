@@ -1,0 +1,12 @@
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+sqlmodel==0.0.22
+python-multipart==0.0.9
+# passlib 1.7.4 (its last release) probes bcrypt's version via an
+# attribute that bcrypt>=4.1 removed, which breaks hashing at runtime
+# with a confusing "password cannot be longer than 72 bytes" error even
+# for short passwords. Pinning bcrypt below that avoids it.
+passlib[bcrypt]==1.7.4
+bcrypt==4.0.1
+itsdangerous==2.2.0
+jinja2==3.1.4

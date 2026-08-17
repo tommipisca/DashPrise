@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Local SQLite database (dashprise.db holds bcrypt password hashes — keep
+# it out of the repo; the *.sqlite globs alone do NOT match a .db file)
+*.db
+*.sqlite
+*.sqlite3
+instance/
+
+# Environment variables
+.env
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claude Code / Claude configuration (local assistant files — keep them
+# out of the shared repo). NB: .gitignore has no trailing/inline comments,
+# so every note here is on its own line.
+# project-local settings, hooks, agents, memory
+.claude/
+# local handoff/instructions file + personal overrides
+CLAUDE.md
+CLAUDE.local.md
+# Claude Code config
+.claude.json
+.claude.local.json
+# MCP server definitions (may hold local paths/tokens)
+.mcp.json

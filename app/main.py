@@ -1,0 +1,94 @@
+"""Application entry point for DashPrise.
+
+Run locally with:
+    uvicorn app.main:app --reload
+"""
+
+import asyncio
+import logging
+import os
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.sessions import SessionMiddleware
+
+from .auth import NotAuthenticatedException
+from .database import init_db
+from .routers import auth as auth_router
+from .routers import dashboard as dashboard_router
+from .routers import facilities as facilities_router
+from .routers import language as language_router
+from .simulation import run_simulation_loop
+
+logger = logging.getLogger("dashprise")
+
+# The session cookie is signed with this key; anyone who knows it can
+# forge a logged-in session for any user, so it MUST be provided via the
+# environment in any real deployment. The hardcoded fallback exists only
+# so the README's one-command local run works out of the box — and if it
+# ends up being the one in use, we log a loud warning instead of failing
+# silently, since a self-hosted instance booted without SECRET_KEY set
+# would otherwise be trivially impersonatable.
+_DEV_SECRET_KEY = "dev-secret-key-change-me"
+SECRET_KEY = os.environ.get("SECRET_KEY") or _DEV_SECRET_KEY
+if SECRET_KEY == _DEV_SECRET_KEY:
+    logger.warning(
+        "SECRET_KEY is not set — falling back to the insecure built-in "
+        "development key. Set the SECRET_KEY environment variable before "
+        "deploying: with the default key, session cookies can be forged."
+    )
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    # Runs for the lifetime of the process, randomly nudging facility
+    # statuses so the dashboard has something live to show — see
+    # app/simulation.py. Cancelled on shutdown rather than left to be
+    # killed abruptly with the process, so its `finally`/cleanup (none
+    # yet, but the pattern's here if that changes) would still run.
+    simulation_task = asyncio.create_task(run_simulation_loop())
+    yield
+    # Cancel the loop and then await it, so it actually unwinds (running
+    # any cleanup in its finally blocks) before shutdown completes,
+    # rather than being abandoned mid-tick. Awaiting a cancelled task
+    # re-raises CancelledError, which we swallow — that's the expected,
+    # successful outcome here, not an error.
+    simulation_task.cancel()
+    try:
+        await simulation_task
+    except asyncio.CancelledError:
+        pass
+
+
+app = FastAPI(title="DashPrise", lifespan=lifespan)
+
+# Signs the session cookie so the browser can't tamper with it. The key
+# is resolved and validated above. same_site="lax" means the cookie is
+# not sent on cross-site POST requests, which is what protects the
+# acknowledge and logout actions from CSRF without needing a separate
+# anti-CSRF token.
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=SECRET_KEY,
+    same_site="lax",
+)
+
+app.mount("/static", StaticFiles(directory="app/static"), name="static")
+
+app.include_router(auth_router.router)
+app.include_router(dashboard_router.router)
+app.include_router(facilities_router.router)
+app.include_router(language_router.router)
+
+
+@app.exception_handler(NotAuthenticatedException)
+async def not_authenticated_handler(request: Request, exc: NotAuthenticatedException):
+    return RedirectResponse(url="/login", status_code=303)
+
+
+@app.get("/")
+def root():
+    return RedirectResponse(url="/dashboard", status_code=303)
