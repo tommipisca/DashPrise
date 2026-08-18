@@ -43,6 +43,11 @@ class Role(str, Enum):
     # see the operational views (sites/alarms). Someone who needs both keeps
     # two accounts. See CLAUDE.md.
     ADMIN = "admin"
+    # Human Resources: administers people-data — employee leave (ferie) and
+    # complaints (reclami). Like ADMIN, a separate, non-operational role with
+    # its own landing (no sites/alarms views); its modules are on the roadmap
+    # (currently coming-soon cards). Someone who needs both keeps two accounts.
+    HR = "hr"
 
 
 class User(SQLModel, table=True):

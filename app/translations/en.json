@@ -7,6 +7,7 @@
   "role.staff": "Staff",
   "role.field_worker": "Field worker",
   "role.admin": "Admin",
+  "role.hr": "HR",
 
   "login.page_title": "Log in",
   "login.tagline": "Sign in with your company account.",
@@ -61,6 +62,10 @@
   "home.card.my_sites.desc": "Alarms and attention cases at your sites.",
   "home.card.leave.title": "Leave",
   "home.card.leave.desc": "Request and view your time off.",
+  "home.card.leave_admin.title": "Leave management",
+  "home.card.leave_admin.desc": "Review and approve employees' time-off requests.",
+  "home.card.complaints.title": "Complaints",
+  "home.card.complaints.desc": "Handle employee complaints and cases.",
   "dashboard.site_list": "Site list",
 
   "home.card.users.title": "Users",

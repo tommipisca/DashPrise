@@ -29,5 +29,10 @@
        card pattern as the manager/admin homes. The actionable alarm/attention
        lists live on their own page, /dashboard/my-sites (my_sites.html). #}
     {% include "_section_cards.html" %}
+
+  {% elif user.role.value == "hr" %}
+    {# HR landing: same card grid. People-data administration only — leave and
+       complaints are roadmap placeholders (coming soon); no operational views. #}
+    {% include "_section_cards.html" %}
   {% endif %}
 {% endblock %}

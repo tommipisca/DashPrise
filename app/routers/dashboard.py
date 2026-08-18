@@ -58,12 +58,21 @@ FIELD_WORKER_SECTIONS = [
     {"id": "leave", "href": None, "available": False},
 ]
 
+# The HR landing cards. HR is people-data administration only (see models.Role):
+# both sections are roadmap placeholders for now — leave (ferie) is the next
+# module to build, complaints (reclami) is further out.
+HR_SECTIONS = [
+    {"id": "leave_admin", "href": None, "available": False},
+    {"id": "complaints", "href": None, "available": False},
+]
+
 # Which landing cards each role's /dashboard shows. Roles not listed here get
 # a non-card view instead (staff a placeholder) — see dashboard.html.
 _SECTIONS_BY_ROLE = {
     Role.MANAGER: MANAGER_SECTIONS,
     Role.ADMIN: ADMIN_SECTIONS,
     Role.FIELD_WORKER: FIELD_WORKER_SECTIONS,
+    Role.HR: HR_SECTIONS,
 }
 
 

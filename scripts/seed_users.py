@@ -65,6 +65,15 @@ TEST_ACCOUNTS = [
         "work_start": time(9, 0),
         "work_end": time(18, 0),
     },
+    {
+        "email": "hr@dashprise.test",
+        "full_name": "Elena Rossi",
+        "password": "hr123",
+        "role": Role.HR,
+        "work_days": "0,1,2,3,4",
+        "work_start": time(9, 0),
+        "work_end": time(17, 0),
+    },
 ]
 
 
