@@ -47,6 +47,7 @@
   --color-healthy: #1c854a;
   --color-warning: #8a6300;
   --color-alarm: #c62f37;
+  --color-alarm-contrast: #ffffff; /* 5.44:1 on --color-alarm */
 
   /* Map */
   --map-inert: #ccd4e0;           /* non-tracked regions (decorative) */
@@ -102,6 +103,7 @@
     --color-healthy: #37c07a;
     --color-warning: #e0a83a;
     --color-alarm: #f2636d;
+    --color-alarm-contrast: #0b101b; /* 6.14:1 on --color-alarm */
     --map-inert: #29344a;
     --map-stroke: var(--color-surface);
     --map-selection: var(--color-text);
@@ -128,6 +130,7 @@
   --color-healthy: #37c07a;
   --color-warning: #e0a83a;
   --color-alarm: #f2636d;
+  --color-alarm-contrast: #0b101b;
   --map-inert: #29344a;
   --map-stroke: var(--color-surface);
   --map-selection: var(--color-text);
@@ -739,3 +742,148 @@ a.dash-card:hover::after { transform: scaleX(1); }
 }
 
 .facility-card__ack-form { margin: 0; }
+
+/* ============================ Admin: section head ============================ */
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+/* ============================ Admin: data table ============================ */
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.data-table th {
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  padding: var(--space-3);
+  background: var(--color-surface-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.data-table td {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+.data-table tbody tr:last-child td { border-bottom: none; }
+
+.data-table__mono {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.data-table__actions { text-align: right; white-space: nowrap; }
+.data-table__actions .btn { margin-left: var(--space-2); }
+.data-table__actions .inline-form { display: inline; }
+
+.role-pill {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  padding: 0.12rem var(--space-2);
+}
+
+.tag-you {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+  background: var(--color-accent-soft);
+  border-radius: var(--radius-pill);
+  padding: 0.05rem var(--space-2);
+  margin-left: var(--space-2);
+  vertical-align: middle;
+}
+
+/* ============================ Danger button ============================ */
+.btn-danger {
+  background: var(--color-surface);
+  color: var(--color-alarm);       /* 5.44:1 (light) / 5.62:1 (dark) on surface */
+  border-color: var(--color-alarm);
+}
+.btn-danger:hover {
+  background: var(--color-alarm);
+  color: var(--color-alarm-contrast);
+}
+
+/* ============================ Admin: stacked form ============================ */
+.stack-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 26rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  box-shadow: var(--shadow-sm);
+}
+.stack-form .btn { align-self: flex-start; }
+
+.field-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+
+.form-errors { margin: 0; padding-left: 1.1rem; }
+
+/* ============================ Confirmation dialog ============================ */
+/* Native <dialog> (admin delete confirm) — accessible focus trap + Escape,
+   styled to match the app instead of the browser's confirm() popup. */
+.confirm-dialog {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  padding: 0;
+  max-width: 26rem;
+  width: calc(100% - 2rem);
+  box-shadow: var(--shadow-lg);
+}
+.confirm-dialog::backdrop {
+  background: rgba(4, 8, 16, 0.55);
+  backdrop-filter: blur(2px);
+}
+.confirm-dialog__inner {
+  margin: 0;
+  padding: var(--space-4);
+}
+.confirm-dialog__inner h2 { margin: 0 0 var(--space-2); }
+.confirm-dialog__message { margin: 0; color: var(--color-text-muted); }
+.confirm-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+

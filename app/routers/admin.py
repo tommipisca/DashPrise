@@ -1,0 +1,194 @@
+"""Admin area — user management (list / create / edit / delete).
+
+Every route requires the ADMIN role (a non-admin gets the usual 403). The
+security invariants live in app/user_admin.py and are enforced here as
+defense in depth; the templates also hide the actions that would violate
+them, so the normal UI never even offers them:
+
+  * an admin can't delete their own account, and
+  * the last remaining admin can't be deleted or demoted.
+
+Forms are plain server-rendered POSTs (progressive enhancement, same as the
+rest of the app); validation errors re-render the form with the submitted
+values and translated messages.
+"""
+
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import RedirectResponse
+from sqlmodel import Session, select
+
+from ..auth import hash_password, require_role
+from ..database import get_session
+from ..models import Role, User
+from ..templating import templates
+from ..user_admin import count_admins, is_last_admin, validate_user_fields
+
+router = APIRouter()
+
+_ROLE_VALUES = {role.value for role in Role}
+
+
+def _render_form(request, admin, *, mode, target=None, values=None,
+                 errors=None, role_locked=False):
+    if values is None:
+        values = (
+            {"email": target.email, "full_name": target.full_name, "role": target.role.value}
+            if target is not None
+            else {"email": "", "full_name": "", "role": Role.MANAGER.value}
+        )
+    return templates.TemplateResponse(
+        request,
+        "admin_user_form.html",
+        {
+            "user": admin,
+            "mode": mode,
+            "target": target,
+            "form": values,
+            "errors": errors or [],
+            "roles": [role.value for role in Role],
+            "role_locked": role_locked,
+        },
+    )
+
+
+@router.get("/admin/users")
+def list_users(
+    request: Request,
+    error: str | None = None,
+    session: Session = Depends(get_session),
+    admin: User = Depends(require_role(Role.ADMIN)),
+):
+    users = session.exec(select(User).order_by(User.full_name)).all()
+    return templates.TemplateResponse(
+        request,
+        "admin_users.html",
+        {
+            "user": admin,
+            "users": users,
+            "current_id": admin.id,
+            "admin_count": count_admins(session),
+            "error": error,
+        },
+    )
+
+
+@router.get("/admin/users/new")
+def new_user_form(request: Request, admin: User = Depends(require_role(Role.ADMIN))):
+    return _render_form(request, admin, mode="new")
+
+
+@router.post("/admin/users")
+def create_user(
+    request: Request,
+    email: str = Form(...),
+    full_name: str = Form(...),
+    role: str = Form(...),
+    password: str = Form(...),
+    session: Session = Depends(get_session),
+    admin: User = Depends(require_role(Role.ADMIN)),
+):
+    errors = validate_user_fields(email, full_name, password, password_required=True)
+    if role not in _ROLE_VALUES:
+        errors.append("admin.error_role_invalid")
+    clean_email = email.strip()
+    if clean_email and session.exec(select(User).where(User.email == clean_email)).first():
+        errors.append("admin.error_email_taken")
+
+    if errors:
+        return _render_form(
+            request, admin, mode="new",
+            values={"email": email, "full_name": full_name, "role": role}, errors=errors,
+        )
+
+    session.add(User(
+        email=clean_email,
+        full_name=full_name.strip(),
+        hashed_password=hash_password(password),
+        role=Role(role),
+    ))
+    session.commit()
+    return RedirectResponse("/admin/users", status_code=303)
+
+
+@router.get("/admin/users/{user_id}/edit")
+def edit_user_form(
+    user_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+    admin: User = Depends(require_role(Role.ADMIN)),
+):
+    target = session.get(User, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="User not found.")
+    return _render_form(
+        request, admin, mode="edit", target=target,
+        role_locked=is_last_admin(session, target),
+    )
+
+
+@router.post("/admin/users/{user_id}")
+def update_user(
+    user_id: int,
+    request: Request,
+    email: str = Form(...),
+    full_name: str = Form(...),
+    role: str = Form(...),
+    password: str = Form(""),
+    session: Session = Depends(get_session),
+    admin: User = Depends(require_role(Role.ADMIN)),
+):
+    target = session.get(User, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="User not found.")
+
+    errors = validate_user_fields(email, full_name, password, password_required=False)
+    if role not in _ROLE_VALUES:
+        errors.append("admin.error_role_invalid")
+    clean_email = email.strip()
+    duplicate = session.exec(select(User).where(User.email == clean_email)).first()
+    if duplicate is not None and duplicate.id != target.id:
+        errors.append("admin.error_email_taken")
+    # Never let the only admin be demoted out of the admin role.
+    role_locked = is_last_admin(session, target)
+    if role_locked and role != Role.ADMIN.value:
+        errors.append("admin.error_last_admin_role")
+
+    if errors:
+        return _render_form(
+            request, admin, mode="edit", target=target,
+            values={"email": email, "full_name": full_name, "role": role},
+            errors=errors, role_locked=role_locked,
+        )
+
+    target.email = clean_email
+    target.full_name = full_name.strip()
+    target.role = Role(role)
+    if password:  # blank => keep the current password
+        target.hashed_password = hash_password(password)
+    session.add(target)
+    session.commit()
+    return RedirectResponse("/admin/users", status_code=303)
+
+
+@router.post("/admin/users/{user_id}/delete")
+def delete_user(
+    user_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+    admin: User = Depends(require_role(Role.ADMIN)),
+):
+    target = session.get(User, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="User not found.")
+    # Defense in depth — the UI already hides these actions.
+    if target.id == admin.id:
+        return RedirectResponse(
+            "/admin/users?error=admin.error_cannot_delete_self", status_code=303
+        )
+    if is_last_admin(session, target):
+        return RedirectResponse(
+            "/admin/users?error=admin.error_cannot_delete_last_admin", status_code=303
+        )
+    session.delete(target)
+    session.commit()
+    return RedirectResponse("/admin/users", status_code=303)

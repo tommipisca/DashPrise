@@ -16,6 +16,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from .auth import NotAuthenticatedException
 from .database import init_db
+from .routers import admin as admin_router
 from .routers import auth as auth_router
 from .routers import dashboard as dashboard_router
 from .routers import facilities as facilities_router
@@ -84,6 +85,7 @@ app.include_router(dashboard_router.router)
 app.include_router(facilities_router.router)
 app.include_router(language_router.router)
 app.include_router(theme_router.router)
+app.include_router(admin_router.router)
 
 
 @app.exception_handler(NotAuthenticatedException)

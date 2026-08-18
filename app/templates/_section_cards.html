@@ -1,0 +1,26 @@
+{# Navigation card grid for the manager & admin landing pages. Expects
+   `sections` (list of {id, href, available}) from the route; titles and
+   descriptions come from the catalogs under home.card.<id>.{title,desc}.
+   Available cards are links; not-yet-built ones are non-interactive,
+   greyed-out "coming soon" placeholders (a <div>, out of the tab order). #}
+<section aria-labelledby="sections-heading">
+  <h2 id="sections-heading" class="eyebrow">{{ t('home.sections_heading') }}</h2>
+  <ul class="dash-cards">
+    {% for section in sections %}
+      <li>
+        {% if section.available %}
+          <a class="dash-card" href="{{ section.href }}">
+            <span class="dash-card__title">{{ t('home.card.' + section.id + '.title') }}</span>
+            <span class="dash-card__desc">{{ t('home.card.' + section.id + '.desc') }}</span>
+          </a>
+        {% else %}
+          <div class="dash-card dash-card--disabled" aria-disabled="true">
+            <span class="dash-card__title">{{ t('home.card.' + section.id + '.title') }}</span>
+            <span class="dash-card__desc">{{ t('home.card.' + section.id + '.desc') }}</span>
+            <span class="dash-card__badge">{{ t('home.coming_soon') }}</span>
+          </div>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+</section>

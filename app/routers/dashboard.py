@@ -30,11 +30,29 @@ MANAGER_SECTIONS = [
     {"id": "devices", "href": None, "available": False},
 ]
 
+# The admin landing cards. Admin is administration-only (see models.Role):
+# only "users" is built; settings/logs are roadmap placeholders.
+ADMIN_SECTIONS = [
+    {"id": "users", "href": "/admin/users", "available": True},
+    {"id": "settings", "href": None, "available": False},
+    {"id": "logs", "href": None, "available": False},
+]
+
+# Which landing cards each role's /dashboard shows. Roles not listed here get
+# a non-card view instead (staff a placeholder, field workers their alarm
+# list) — see dashboard.html.
+_SECTIONS_BY_ROLE = {
+    Role.MANAGER: MANAGER_SECTIONS,
+    Role.ADMIN: ADMIN_SECTIONS,
+}
+
 
 @router.get("/dashboard")
 def dashboard(request: Request, user: User = Depends(require_user)):
     return templates.TemplateResponse(
-        request, "dashboard.html", {"user": user, "sections": MANAGER_SECTIONS}
+        request,
+        "dashboard.html",
+        {"user": user, "sections": _SECTIONS_BY_ROLE.get(user.role)},
     )
 
 

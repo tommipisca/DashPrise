@@ -44,6 +44,12 @@ TEST_ACCOUNTS = [
         "password": "field123",
         "role": Role.FIELD_WORKER,
     },
+    {
+        "email": "admin@dashprise.test",
+        "full_name": "Alex Admin",
+        "password": "admin123",
+        "role": Role.ADMIN,
+    },
 ]
 
 

@@ -37,6 +37,11 @@ class Role(str, Enum):
     MANAGER = "manager"
     STAFF = "staff"
     FIELD_WORKER = "field_worker"
+    # Administration only (user management now; system settings / access logs
+    # later). Deliberately NOT a superset of the others — an admin does not
+    # see the operational views (sites/alarms). Someone who needs both keeps
+    # two accounts. See CLAUDE.md.
+    ADMIN = "admin"
 
 
 class User(SQLModel, table=True):

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% set heading = t('admin.edit_user') if mode == 'edit' else t('admin.new_user') %}
+
+{% block title %}DashPrise — {{ heading }}{% endblock %}
+
+{% block content %}
+  <p class="back-link-wrap"><a class="back-link" href="/admin/users">&larr; {{ t('admin.back_to_users') }}</a></p>
+
+  <section class="hero hero--compact"><h1>{{ heading }}</h1></section>
+
+  {% if errors %}
+    <div class="alert" role="alert">
+      <ul class="form-errors">
+        {% for e in errors %}<li>{{ t(e) }}</li>{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <form method="post"
+        action="{% if mode == 'edit' %}/admin/users/{{ target.id }}{% else %}/admin/users{% endif %}"
+        class="stack-form">
+    <div class="field">
+      <label for="full_name">{{ t('admin.field_name') }}</label>
+      <input type="text" id="full_name" name="full_name" value="{{ form.full_name }}" required autofocus>
+    </div>
+
+    <div class="field">
+      <label for="email">{{ t('login.email') }}</label>
+      <input type="email" id="email" name="email" value="{{ form.email }}" required autocomplete="off">
+    </div>
+
+    <div class="field">
+      <label for="role">{{ t('admin.field_role') }}</label>
+      <select id="role" name="role"{% if role_locked %} disabled{% endif %}>
+        {% for r in roles %}
+          <option value="{{ r }}"{% if r == form.role %} selected{% endif %}>{{ t('role.' + r) }}</option>
+        {% endfor %}
+      </select>
+      {% if role_locked %}
+        {# The only admin can't be demoted. A disabled <select> doesn't submit,
+           so carry the locked value in a hidden field. #}
+        <input type="hidden" name="role" value="admin">
+        <p class="field-hint">{{ t('admin.last_admin_hint') }}</p>
+      {% endif %}
+    </div>
+
+    <div class="field">
+      <label for="password">{{ t('login.password') }}</label>
+      <input type="password" id="password" name="password" autocomplete="new-password"
+             {% if mode == 'new' %}required{% endif %}>
+      {% if mode == 'edit' %}<p class="field-hint">{{ t('admin.password_keep_hint') }}</p>{% endif %}
+    </div>
+
+    <button type="submit" class="btn btn-primary">
+      {{ t('admin.save_submit') if mode == 'edit' else t('admin.create_submit') }}
+    </button>
+  </form>
+{% endblock %}

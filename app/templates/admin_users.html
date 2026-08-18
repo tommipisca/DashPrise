@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}DashPrise — {{ t('admin.users_title') }}{% endblock %}
+
+{% block content %}
+  <p class="back-link-wrap"><a class="back-link" href="/dashboard">&larr; {{ t('home.back') }}</a></p>
+
+  <section class="hero hero--compact">
+    <div class="section-head">
+      <h1>{{ t('admin.users_title') }}</h1>
+      <a class="btn btn-primary btn-sm" href="/admin/users/new">{{ t('admin.new_user') }}</a>
+    </div>
+  </section>
+
+  {% if error %}
+    <p class="alert" role="alert">{{ t(error) }}</p>
+  {% endif %}
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{{ t('admin.col_name') }}</th>
+          <th>{{ t('admin.col_email') }}</th>
+          <th>{{ t('admin.col_role') }}</th>
+          <th class="data-table__actions">{{ t('admin.col_actions') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+          {% set is_self = u.id == current_id %}
+          {% set is_only_admin = u.role.value == 'admin' and admin_count <= 1 %}
+          <tr>
+            <td>
+              {{ u.full_name }}
+              {% if is_self %}<span class="tag-you">{{ t('admin.you_badge') }}</span>{% endif %}
+            </td>
+            <td class="data-table__mono">{{ u.email }}</td>
+            <td><span class="role-pill">{{ t('role.' + u.role.value) }}</span></td>
+            <td class="data-table__actions">
+              <a class="btn btn-secondary btn-sm" href="/admin/users/{{ u.id }}/edit">{{ t('admin.action_edit') }}</a>
+              {# Delete is hidden for your own row and for the last admin —
+                 the server enforces both too (routers/admin.py). #}
+              {% if not is_self and not is_only_admin %}
+                {# data-confirm = the message shown in the in-app dialog (see
+                   #confirm-dialog below and app.js). No native confirm(). #}
+                <form method="post" action="/admin/users/{{ u.id }}/delete" class="inline-form"
+                      data-confirm="{{ t('admin.delete_confirm_named', name=u.full_name) }}">
+                  <button type="submit" class="btn btn-danger btn-sm">{{ t('admin.action_delete') }}</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {# In-app confirmation for deletes (replaces the browser's confirm()).
+     app.js intercepts a form[data-confirm] submit, fills the message and
+     opens this native <dialog>; confirming submits the stashed form. #}
+  <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-dialog-title">
+    <form method="dialog" class="confirm-dialog__inner">
+      <h2 id="confirm-dialog-title">{{ t('admin.delete_confirm') }}</h2>
+      <p class="confirm-dialog__message"></p>
+      <div class="confirm-dialog__actions">
+        <button type="submit" value="cancel" class="btn btn-secondary btn-sm">{{ t('admin.cancel') }}</button>
+        <button type="button" class="btn btn-danger btn-sm" data-confirm-ok>{{ t('admin.action_delete') }}</button>
+      </div>
+    </form>
+  </dialog>
+{% endblock %}

@@ -79,7 +79,7 @@ DashPrise/
 - [ ] Staff/team availability view
 - [ ] Lightweight per-file changelog
 - [ ] Device/resource management (starting with shared printers)
-- [ ] Admin screen for managing user accounts (replacing the seed script)
+- [x] Admin role + screen for managing user accounts (replacing the seed script)
 
 ## License
 

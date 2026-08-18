@@ -81,6 +81,8 @@ let focusedRegion = null;
 
 document.addEventListener("DOMContentLoaded", initFacilityModule);
 document.addEventListener("submit", handleAcknowledgeFormSubmit);
+document.addEventListener("submit", handleDeleteConfirmSubmit);
+document.addEventListener("click", handleDeleteConfirmOk);
 
 // Fetches the current facility snapshot and replaces the local array.
 // Used both on first load and again after a WebSocket reconnect (see
@@ -448,5 +450,45 @@ async function handleAcknowledgeFormSubmit(event) {
   } catch (error) {
     console.error("Acknowledging in the background failed, falling back to a normal submit:", error);
     form.submit();
+  }
+}
+
+// --- In-app delete confirmation (admin users page) -----------------------
+// Replaces the browser's native confirm(): intercept a form[data-confirm]
+// submit, show its message in the shared <dialog id="confirm-dialog">, and
+// only submit the form once the user confirms. Falls back to a normal submit
+// where <dialog> isn't supported (or JS is off), so the button still works.
+let pendingDeleteForm = null;
+
+function handleDeleteConfirmSubmit(event) {
+  const form = event.target;
+  if (!form.matches("form[data-confirm]")) {
+    return;
+  }
+  const dialog = document.getElementById("confirm-dialog");
+  if (!dialog || typeof dialog.showModal !== "function") {
+    return; // no <dialog> support -> let the form submit normally
+  }
+  event.preventDefault();
+  pendingDeleteForm = form;
+  const message = dialog.querySelector(".confirm-dialog__message");
+  if (message) {
+    message.textContent = form.getAttribute("data-confirm") || "";
+  }
+  dialog.showModal();
+}
+
+function handleDeleteConfirmOk(event) {
+  if (!event.target.closest("[data-confirm-ok]")) {
+    return;
+  }
+  const dialog = document.getElementById("confirm-dialog");
+  if (dialog) {
+    dialog.close();
+  }
+  if (pendingDeleteForm) {
+    const form = pendingDeleteForm;
+    pendingDeleteForm = null;
+    form.submit(); // native submit() intentionally does NOT re-fire "submit"
   }
 }
