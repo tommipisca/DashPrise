@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 from sqlmodel import Session, select
 
+from ..access_log import client_ip, record_access_event
 from ..auth import (
     SESSION_USER_KEY,
     dummy_verify,
@@ -46,7 +47,12 @@ def login_submit(
     else:
         password_ok = verify_password(password, user.hashed_password)
 
+    ip = client_ip(request)
     if not password_ok:
+        # Record the failed attempt (with the email entered) for the admin
+        # access log — the admin needs to see failures, even though the user
+        # gets the same message whether the email exists or not.
+        record_access_event(session, email=email, success=False, ip=ip)
         return templates.TemplateResponse(
             request,
             "login.html",
@@ -57,6 +63,7 @@ def login_submit(
             status_code=401,
         )
 
+    record_access_event(session, email=email, success=True, user_id=user.id, ip=ip)
     request.session[SESSION_USER_KEY] = user.id
     return RedirectResponse(url="/dashboard", status_code=303)
 

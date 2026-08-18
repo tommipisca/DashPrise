@@ -887,3 +887,23 @@ a.dash-card:hover::after { transform: scaleX(1); }
   margin-top: var(--space-4);
 }
 
+/* ============================ Access log ============================ */
+.logs-note {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  margin: 0 0 var(--space-3);
+}
+.log-result {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  padding: 0.12rem var(--space-2);
+}
+.log-result--ok { color: var(--color-healthy); border-color: var(--color-healthy); }   /* >= 4.5:1 on surface */
+.log-result--fail { color: var(--color-alarm); border-color: var(--color-alarm); }      /* >= 5.4:1 on surface */
+

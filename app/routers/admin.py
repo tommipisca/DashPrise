@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlmodel import Session, select
 
+from ..access_log import DEFAULT_LIMIT, recent_events
 from ..auth import hash_password, require_role
 from ..database import get_session
 from ..models import Role, User
@@ -192,3 +193,16 @@ def delete_user(
     session.delete(target)
     session.commit()
     return RedirectResponse("/admin/users", status_code=303)
+
+
+@router.get("/admin/logs")
+def access_logs(
+    request: Request,
+    session: Session = Depends(get_session),
+    admin: User = Depends(require_role(Role.ADMIN)),
+):
+    return templates.TemplateResponse(
+        request,
+        "admin_logs.html",
+        {"user": admin, "events": recent_events(session), "limit": DEFAULT_LIMIT},
+    )

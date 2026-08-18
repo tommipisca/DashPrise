@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}DashPrise — {{ t('admin.logs_title') }}{% endblock %}
+
+{% block content %}
+  <p class="back-link-wrap"><a class="back-link" href="/dashboard">&larr; {{ t('home.back') }}</a></p>
+
+  <section class="hero hero--compact"><h1>{{ t('admin.logs_title') }}</h1></section>
+
+  {% if events %}
+    <p class="logs-note">{{ t('admin.logs_showing', limit=limit) }}</p>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ t('admin.log_time') }}</th>
+            <th>{{ t('admin.log_email') }}</th>
+            <th>{{ t('admin.log_result') }}</th>
+            <th>{{ t('admin.log_ip') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for e in events %}
+            <tr>
+              <td class="data-table__mono">{{ e.timestamp.strftime('%Y-%m-%d %H:%M') }} UTC</td>
+              <td class="data-table__mono">{{ e.email }}</td>
+              <td>
+                {% if e.success %}
+                  <span class="log-result log-result--ok">{{ t('admin.log_success') }}</span>
+                {% else %}
+                  <span class="log-result log-result--fail">{{ t('admin.log_failed') }}</span>
+                {% endif %}
+              </td>
+              <td class="data-table__mono">{{ e.ip or '—' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="placeholder-panel">{{ t('admin.logs_empty') }}</p>
+  {% endif %}
+{% endblock %}

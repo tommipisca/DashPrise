@@ -35,7 +35,7 @@ MANAGER_SECTIONS = [
 ADMIN_SECTIONS = [
     {"id": "users", "href": "/admin/users", "available": True},
     {"id": "settings", "href": None, "available": False},
-    {"id": "logs", "href": None, "available": False},
+    {"id": "logs", "href": "/admin/logs", "available": True},
 ]
 
 # Which landing cards each role's /dashboard shows. Roles not listed here get

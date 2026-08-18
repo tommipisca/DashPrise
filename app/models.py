@@ -17,6 +17,7 @@ authoritative monitoring/alarm systems, but must never be positioned as
 or relied on as the certified safety system itself.
 """
 
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Optional
 
@@ -95,3 +96,25 @@ class Facility(SQLModel, table=True):
     # storing just the name keeps the acknowledge flow simple without
     # needing a join for the common case of just displaying it.
     acknowledged_by: Optional[str] = Field(default=None)
+
+
+class AccessEvent(SQLModel, table=True):
+    """One login attempt — successful or not — for the admin access log.
+
+    Deliberately NOT a foreign key on `user_id`: this is an audit trail and
+    must survive the referenced user being deleted, so the `email` is stored
+    as a snapshot and `user_id` is only a soft reference (set on success,
+    None on a failed attempt where there may be no matching account).
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+
+    # Timezone-aware UTC. Indexed because the log view always orders by it.
+    timestamp: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc), index=True
+    )
+
+    email: str          # the address entered (attempted on failure)
+    success: bool       # True = signed in, False = rejected
+    user_id: Optional[int] = Field(default=None)  # soft ref, set on success
+    ip: Optional[str] = Field(default=None)
