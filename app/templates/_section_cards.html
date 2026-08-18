@@ -9,9 +9,20 @@
     {% for section in sections %}
       <li>
         {% if section.available %}
-          <a class="dash-card" href="{{ section.href }}">
+          {# A card marked `alerts` (the sites / my-sites cards) pulses when a
+             site is in unattended alarm; `has_alarm` is set by the route. #}
+          {% set is_alerting = section.alerts and has_alarm %}
+          <a class="dash-card{% if is_alerting %} dash-card--alert{% endif %}" href="{{ section.href }}">
             <span class="dash-card__title">{{ t('home.card.' + section.id + '.title') }}</span>
             <span class="dash-card__desc">{{ t('home.card.' + section.id + '.desc') }}</span>
+            {% if is_alerting %}
+              {# Pulsing alarm flag — the dot is decorative, the label carries
+                 the meaning in text (never colour alone). #}
+              <span class="dash-card__alarm">
+                <span class="dash-card__alarm-dot" aria-hidden="true"></span>
+                {{ t('home.card.sites.alarm') }}
+              </span>
+            {% endif %}
           </a>
         {% else %}
           <div class="dash-card dash-card--disabled" aria-disabled="true">

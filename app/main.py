@@ -12,10 +12,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from sqlmodel import Session
 from starlette.middleware.sessions import SessionMiddleware
 
 from .auth import NotAuthenticatedException
-from .database import init_db
+from .database import engine, init_db
+from .problems import backfill_open_problems
 from .routers import admin as admin_router
 from .routers import auth as auth_router
 from .routers import dashboard as dashboard_router
@@ -46,6 +48,10 @@ if SECRET_KEY == _DEV_SECRET_KEY:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    # Ensure any facility already in an alarm state has an open Problem, so
+    # existing alarms show up in the site detail log right away.
+    with Session(engine) as session:
+        backfill_open_problems(session)
     # Runs for the lifetime of the process, randomly nudging facility
     # statuses so the dashboard has something live to show — see
     # app/simulation.py. Cancelled on shutdown rather than left to be

@@ -6,13 +6,14 @@ See app/models.py and the README for why facility status is always
 simulated (app/simulation.py), never a real monitoring/alarm feed.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, Form, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import RedirectResponse
 from sqlmodel import Session, select
 
 from ..auth import SESSION_USER_KEY, require_role
 from ..database import get_session
 from ..models import Facility, FacilityStatus, Role, User
+from ..problems import assign_open_problem, close_open_problem, open_problem_for
 from ..ws import facility_payload, manager
 
 router = APIRouter()
@@ -49,9 +50,18 @@ def list_facilities(
     return [_serialize(f) for f in facilities]
 
 
+def _safe_next(target: str, default: str) -> str:
+    """Only allow redirecting back to a local path (open-redirect guard), so a
+    crafted `next` can't bounce the user off-site."""
+    if target.startswith("/") and not target.startswith("//"):
+        return target
+    return default
+
+
 @router.post("/facilities/{facility_id}/acknowledge")
 async def acknowledge_facility(
     facility_id: int,
+    next: str = Form("/dashboard"),
     session: Session = Depends(get_session),
     user: User = Depends(require_role(Role.FIELD_WORKER)),
 ):
@@ -65,13 +75,89 @@ async def acknowledge_facility(
     if facility.status == FacilityStatus.ALARM:
         facility.status = FacilityStatus.ALARM_ACKNOWLEDGED
         facility.acknowledged_by = user.full_name
+        # A real technician now holds this alarm: freeze it from the simulator
+        # so it isn't auto-resolved before they mark it resolved themselves.
+        facility.human_held = True
+        assign_open_problem(session, facility, user.full_name)
         session.add(facility)
         session.commit()
         session.refresh(facility)
 
         await manager.broadcast(facility_payload(facility))
 
-    return RedirectResponse(url="/dashboard", status_code=303)
+    # From the dashboard's quick action `next` is /dashboard (the default); from
+    # the site detail page it's that site's detail URL, so taking ownership
+    # there lands back on the detail page where the resolve controls now appear
+    # (rather than bouncing the technician to the dashboard).
+    return RedirectResponse(url=_safe_next(next, "/dashboard"), status_code=303)
+
+
+@router.post("/facilities/{facility_id}/resolve")
+async def resolve_facility(
+    facility_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(require_role(Role.FIELD_WORKER)),
+):
+    """A field worker marks an alarm they hold as resolved. Only the technician
+    the alarm is assigned to (or who acknowledged it) can resolve it — any other
+    case is a silent no-op, like acknowledge. The episode's description, edited
+    separately via the /note form, is preserved (not touched here). On success
+    the site returns to HEALTHY, the freeze is lifted, and the change is
+    broadcast live."""
+    facility = session.get(Facility, facility_id)
+    if facility is None:
+        raise HTTPException(status_code=404, detail="Facility not found.")
+
+    problem = open_problem_for(session, facility_id)
+    holder = facility.acknowledged_by
+    if (
+        facility.status in (FacilityStatus.ALARM, FacilityStatus.ALARM_ACKNOWLEDGED)
+        and problem is not None
+        and problem.severity == "alarm"
+        and user.full_name in (problem.assigned_to, holder)
+    ):
+        close_open_problem(session, facility, resolved_by=user.full_name)
+        facility.status = FacilityStatus.HEALTHY
+        facility.acknowledged_by = None
+        facility.human_held = False
+        session.add(facility)
+        session.commit()
+        session.refresh(facility)
+        await manager.broadcast(facility_payload(facility))
+
+    return RedirectResponse(url=f"/dashboard/sites/{facility_id}", status_code=303)
+
+
+@router.post("/facilities/{facility_id}/complete-warning")
+async def complete_warning(
+    facility_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(require_role(Role.FIELD_WORKER)),
+):
+    """A field worker marks an active attention case (warning) as completed.
+    Warnings aren't assigned, so any technician can complete any active one (see
+    the design decision in CLAUDE.md). The attention episode closes as *cleared*
+    (attributed to the technician), keeping the description edited via the /note
+    form, and the site returns to HEALTHY. Silent no-op if the site isn't in
+    WARNING."""
+    facility = session.get(Facility, facility_id)
+    if facility is None:
+        raise HTTPException(status_code=404, detail="Facility not found.")
+
+    problem = open_problem_for(session, facility_id)
+    if (
+        facility.status == FacilityStatus.WARNING
+        and problem is not None
+        and problem.severity == "warning"
+    ):
+        close_open_problem(session, facility, resolved_by=user.full_name)
+        facility.status = FacilityStatus.HEALTHY
+        session.add(facility)
+        session.commit()
+        session.refresh(facility)
+        await manager.broadcast(facility_payload(facility))
+
+    return RedirectResponse(url=f"/dashboard/sites/{facility_id}", status_code=303)
 
 
 @router.websocket("/ws/facilities")

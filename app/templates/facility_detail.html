@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+
+{% set status_keys = {
+  'healthy': 'status.healthy', 'warning': 'status.warning',
+  'alarm': 'status.alarm_unattended', 'alarm_acknowledged': 'status.alarm_being_handled'} %}
+{% set status_vis = {
+  'healthy': 'status-healthy', 'warning': 'status-warning',
+  'alarm': 'status-alarm', 'alarm_acknowledged': 'status-warning'} %}
+
+{% block title %}DashPrise — {{ facility.name }}{% endblock %}
+
+{% block content %}
+  {# Back to each role's own sites list — managers to /dashboard/sites (the
+     map), field workers to /dashboard/my-sites (their alarms/attention), which
+     is where each actually reached this page from (and the one they can view:
+     /dashboard/sites is manager-only, /dashboard/my-sites field-worker-only). #}
+  {% set back_href = '/dashboard/sites' if user.role.value == 'manager' else '/dashboard/my-sites' %}
+  <p class="back-link-wrap"><a class="back-link" href="{{ back_href }}">&larr; {{ t('detail.back_to_sites') }}</a></p>
+
+  <section class="hero hero--compact">
+    <h1>{{ facility.name }}</h1>
+    <p>
+      {{ facility.region }} &middot;
+      <span class="status-pill">
+        <span class="status-dot {{ status_vis[facility.status.value] }}" aria-hidden="true"></span>
+        {{ t(status_keys[facility.status.value]) }}
+      </span>
+    </p>
+  </section>
+
+  {% if open_problem %}
+    {% set is_alarm = open_problem.severity == 'alarm' %}
+    {% set is_field_worker = user.role.value == 'field_worker' %}
+    {# A field worker "holds" this alarm when it's assigned to them (or they
+       acknowledged it) — only then do they get the resolve action. #}
+    {% set mine = user.full_name in [open_problem.assigned_to, facility.acknowledged_by] %}
+    <section class="detail-panel{% if not is_alarm %} detail-panel--warning{% endif %}">
+      <h2 class="eyebrow">{{ t('detail.active_problem') if is_alarm else t('detail.attention_active') }}</h2>
+
+      <p class="detail-meta">
+        <span>{{ t('detail.detected') }}: <strong>{{ open_problem.detected_at.strftime('%Y-%m-%d %H:%M') }} UTC</strong></span>
+        {% if is_alarm %}
+          {% if open_problem.assigned_to %}
+            <span>{{ t('detail.handled_by') }}: <strong>{{ open_problem.assigned_to }}</strong>
+              {% if open_problem.assigned_at %}
+                <span class="detail-since">{{ t('detail.since') }} {{ open_problem.assigned_at.strftime('%Y-%m-%d %H:%M') }} UTC</span>
+              {% endif %}
+            </span>
+          {% else %}
+            <span>{{ t('detail.assigned_to') }}: <em>{{ t('detail.unassigned') }}</em></span>
+          {% endif %}
+        {% endif %}
+      </p>
+
+      {% if not is_field_worker %}
+        {# --- Manager controls: assign/reassign a field worker (alarms only) --- #}
+        {% if is_alarm %}
+          {% if workers %}
+            <form method="post" action="/dashboard/sites/{{ facility.id }}/assign" class="assign-form">
+              <label for="worker_id" class="field-label">
+                {{ t('detail.reassign_label') if open_problem.assigned_to else t('detail.assign_label') }}
+              </label>
+              <div class="assign-form__row">
+                <select id="worker_id" name="worker_id" required>
+                  {% for w in workers %}
+                    <option value="{{ w.id }}"{% if open_problem.assigned_to == w.full_name %} selected{% endif %}>{{ w.full_name }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-primary btn-sm">
+                  {{ t('detail.reassign_submit') if open_problem.assigned_to else t('detail.assign_submit') }}
+                </button>
+              </div>
+            </form>
+          {% else %}
+            <p class="field-hint">{{ t('detail.no_workers') }}</p>
+          {% endif %}
+        {% endif %}
+
+        {# Free-text description of the active episode, editable by managers. #}
+        <form method="post" action="/dashboard/sites/{{ facility.id }}/note" class="note-form">
+          <label for="note" class="field-label">{{ t('detail.note_label') }}</label>
+          <textarea id="note" name="note" rows="2" class="note-form__input"
+                    placeholder="{{ t('detail.note_placeholder') }}">{{ open_problem.note or '' }}</textarea>
+          <button type="submit" class="btn btn-secondary btn-sm">{{ t('detail.note_save') }}</button>
+        </form>
+
+      {% elif is_alarm and mine %}
+        {# --- Field worker holding this alarm: describe it + mark resolved. The
+           description is saved on its own so it survives into the log; resolving
+           is a separate button that keeps whatever was written. --- #}
+        <form method="post" action="/dashboard/sites/{{ facility.id }}/note" class="note-form">
+          <label for="note" class="field-label">{{ t('detail.note_label') }}</label>
+          <textarea id="note" name="note" rows="2" class="note-form__input"
+                    placeholder="{{ t('detail.note_placeholder') }}">{{ open_problem.note or '' }}</textarea>
+          <button type="submit" class="btn btn-secondary btn-sm">{{ t('detail.note_save') }}</button>
+        </form>
+        <form method="post" action="/facilities/{{ facility.id }}/resolve" class="assign-form">
+          <button type="submit" class="btn btn-primary btn-sm">{{ t('detail.resolve_submit') }}</button>
+        </form>
+
+      {% elif is_alarm and facility.status.value == 'alarm' %}
+        {# Unattended alarm: take it in charge, then land back HERE (next=this
+           detail page) so the resolve controls appear right away. #}
+        <form method="post" action="/facilities/{{ facility.id }}/acknowledge" class="assign-form">
+          <input type="hidden" name="next" value="/dashboard/sites/{{ facility.id }}">
+          <button type="submit" class="btn btn-primary btn-sm">{{ t('facility.take_ownership') }}</button>
+        </form>
+
+      {% elif is_alarm %}
+        {# Alarm already held by another technician. #}
+        <p class="field-hint">{{ t('detail.held_by_other') }}</p>
+
+      {% else %}
+        {# --- Field worker + attention (warning): edit description + complete --- #}
+        <form method="post" action="/dashboard/sites/{{ facility.id }}/note" class="note-form">
+          <label for="note" class="field-label">{{ t('detail.note_label') }}</label>
+          <textarea id="note" name="note" rows="2" class="note-form__input"
+                    placeholder="{{ t('detail.note_placeholder') }}">{{ open_problem.note or '' }}</textarea>
+          <button type="submit" class="btn btn-secondary btn-sm">{{ t('detail.note_save') }}</button>
+        </form>
+        <form method="post" action="/facilities/{{ facility.id }}/complete-warning" class="assign-form">
+          <button type="submit" class="btn btn-primary btn-sm">{{ t('detail.complete_submit') }}</button>
+        </form>
+      {% endif %}
+    </section>
+  {% else %}
+    <p class="module-hint">{{ t('detail.no_active_problem') }}</p>
+  {% endif %}
+
+  <section aria-labelledby="problem-history-heading" class="detail-history">
+    <h2 id="problem-history-heading">{{ t('detail.history') }}</h2>
+    {% if problems %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>{{ t('detail.detected') }}</th>
+              <th>{{ t('detail.assigned_to') }}</th>
+              <th>{{ t('detail.resolved') }}</th>
+              <th>{{ t('detail.resolved_by') }}</th>
+              <th>{{ t('detail.note_col') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in problems %}
+              <tr>
+                <td class="data-table__mono">{{ p.detected_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                <td>{{ p.assigned_to or '—' }}</td>
+                <td class="data-table__mono">
+                  {% if p.resolved_at %}{{ p.resolved_at.strftime('%Y-%m-%d %H:%M') }}
+                  {% else %}<span class="log-result log-result--fail">{{ t('detail.open') }}</span>{% endif %}
+                </td>
+                <td>{{ p.resolved_by or '—' }}</td>
+                <td>{{ p.note or '—' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="module-hint">{{ t('detail.no_history') }}</p>
+    {% endif %}
+  </section>
+
+  <section aria-labelledby="attention-history-heading" class="detail-history">
+    <h2 id="attention-history-heading">{{ t('detail.attention_history') }}</h2>
+    {% if warnings %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>{{ t('detail.detected') }}</th>
+              <th>{{ t('detail.resolved') }}</th>
+              <th>{{ t('detail.outcome') }}</th>
+              <th>{{ t('detail.note_col') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for w in warnings %}
+              <tr>
+                <td class="data-table__mono">{{ w.detected_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                <td class="data-table__mono">{% if w.resolved_at %}{{ w.resolved_at.strftime('%Y-%m-%d %H:%M') }}{% else %}—{% endif %}</td>
+                <td>
+                  {% if not w.resolved_at %}<span class="log-result log-result--warn">{{ t('detail.open') }}</span>
+                  {% elif w.escalated %}<span class="log-result log-result--fail">{{ t('detail.escalated') }}</span>
+                  {% else %}<span class="log-result log-result--ok">{{ t('detail.cleared') }}</span>{% endif %}
+                </td>
+                <td>{{ w.note or '—' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="module-hint">{{ t('detail.no_attention') }}</p>
+    {% endif %}
+  </section>
+{% endblock %}

@@ -25,16 +25,9 @@
     </section>
 
   {% elif user.role.value == "field_worker" %}
-    {# Field worker view: just the sites that currently need a human —
-       active or already-acknowledged alarms — with a one-click way to
-       take ownership of one. Same data source/live feed as the manager
-       sites page, filtered client-side to what's actually actionable. #}
-    <div id="facility-module" class="facility-module" data-role="field_worker">
-      <section aria-labelledby="alarm-list-heading">
-        <h2 id="alarm-list-heading">{{ t('dashboard.sites_needing_attention') }}</h2>
-        <ul class="facility-list facility-list--alarms" aria-live="polite"></ul>
-        <p class="module-hint facility-list__empty" hidden>{{ t('dashboard.no_sites_attention') }}</p>
-      </section>
-    </div>
+    {# Landing page: navigation cards (their sites + a leave placeholder), same
+       card pattern as the manager/admin homes. The actionable alarm/attention
+       lists live on their own page, /dashboard/my-sites (my_sites.html). #}
+    {% include "_section_cards.html" %}
   {% endif %}
 {% endblock %}

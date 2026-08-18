@@ -17,7 +17,7 @@ authoritative monitoring/alarm systems, but must never be positioned as
 or relied on as the certified safety system itself.
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, time, timezone
 from enum import Enum
 from typing import Optional
 
@@ -60,6 +60,17 @@ class User(SQLModel, table=True):
 
     role: Role
 
+    # Weekly work schedule — drives the manager's "employee status" view,
+    # where availability is COMPUTED from it (see app/availability.py) rather
+    # than set by hand. work_days is a CSV of weekday numbers (Mon=0 .. Sun=6,
+    # matching date.weekday()); work_start/work_end are the daily on-shift
+    # window (interpreted in the company timezone). Future: approved leave
+    # will also factor into availability — compute_availability() is the one
+    # place that changes when it does.
+    work_days: str = Field(default="0,1,2,3,4")
+    work_start: time = Field(default=time(9, 0))
+    work_end: time = Field(default=time(17, 0))
+
 
 class FacilityStatus(str, Enum):
     """A site's current (simulated) state.
@@ -97,6 +108,15 @@ class Facility(SQLModel, table=True):
     # needing a join for the common case of just displaying it.
     acknowledged_by: Optional[str] = Field(default=None)
 
+    # True while a *real* human (a field worker taking ownership, or a
+    # manager assigning one) is handling this site's alarm — as opposed to
+    # the simulator's own stand-in acknowledgements. The simulator skips
+    # human-held sites entirely (see app/simulation.py), so an alarm a real
+    # technician took in charge isn't auto-resolved out from under them: it
+    # stays put until that human marks it resolved. Cleared on manual
+    # resolution/completion (facility returns to healthy).
+    human_held: bool = Field(default=False)
+
 
 class AccessEvent(SQLModel, table=True):
     """One login attempt — successful or not — for the admin access log.
@@ -118,3 +138,31 @@ class AccessEvent(SQLModel, table=True):
     success: bool       # True = signed in, False = rejected
     user_id: Optional[int] = Field(default=None)  # soft ref, set on success
     ip: Optional[str] = Field(default=None)
+
+
+class Problem(SQLModel, table=True):
+    """One WARNING or ALARM episode at a facility, tracked from detection to
+    resolution for the site detail page's logs (see app/problems.py).
+
+    `severity` is "warning" (an attention case — logged, not assigned) or
+    "alarm" (a problem — assigned and resolved by someone). `escalated` marks
+    a warning that turned into an alarm. Soft-links to the facility by id
+    (facilities aren't deleted); an *open* episode has resolved_at = None.
+    assigned_to / resolved_by are name snapshots (like
+    Facility.acknowledged_by) so the log survives a user being deleted.
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    facility_id: int = Field(index=True)
+
+    detected_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc), index=True
+    )
+    assigned_at: Optional[datetime] = Field(default=None)
+    assigned_to: Optional[str] = Field(default=None)   # field worker taken in charge
+    resolved_at: Optional[datetime] = Field(default=None)  # None => still open
+    resolved_by: Optional[str] = Field(default=None)
+
+    severity: str = Field(default="alarm", index=True)  # "warning" | "alarm"
+    escalated: bool = Field(default=False)  # a warning that became an alarm
+    note: Optional[str] = Field(default=None)  # free-text description of the episode

@@ -24,6 +24,7 @@ from sqlmodel import Session, select
 
 from .database import engine
 from .models import Facility, FacilityStatus
+from .problems import record_transition
 from .ws import facility_payload, manager
 
 TICK_SECONDS = 5
@@ -77,9 +78,17 @@ def _pick_next_status(current: FacilityStatus) -> FacilityStatus:
     return random.choices(statuses, weights=weights, k=1)[0]
 
 
+def selectable_facilities(facilities):
+    """The facilities the simulator is allowed to mutate: everything except
+    sites a real human is currently handling (`human_held`). Freezing those
+    means an alarm a technician took in charge isn't auto-resolved out from
+    under them — it waits for the human to mark it resolved (see models.py)."""
+    return [f for f in facilities if not f.human_held]
+
+
 async def _tick() -> None:
     with Session(engine) as session:
-        facilities = session.exec(select(Facility)).all()
+        facilities = selectable_facilities(session.exec(select(Facility)).all())
         if not facilities:
             return
 
@@ -87,8 +96,9 @@ async def _tick() -> None:
         if random.random() > CHANGE_PROBABILITY:
             return
 
-        new_status = _pick_next_status(facility.status)
-        if new_status == facility.status:
+        old_status = facility.status
+        new_status = _pick_next_status(old_status)
+        if new_status == old_status:
             return
 
         facility.status = new_status
@@ -103,6 +113,10 @@ async def _tick() -> None:
             # Any other status (escalating, or resolved back to healthy)
             # means nobody's "on" this site, so clear who was handling it.
             facility.acknowledged_by = None
+
+        # Keep the problem log in sync with this transition: open a problem on
+        # alarm, assign it on acknowledge, resolve it on return to healthy.
+        record_transition(session, facility, old_status, new_status)
 
         session.add(facility)
         session.commit()

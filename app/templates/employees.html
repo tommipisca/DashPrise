@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}DashPrise — {{ t('employees.title') }}{% endblock %}
+
+{% block content %}
+  <p class="back-link-wrap"><a class="back-link" href="/dashboard">&larr; {{ t('home.back') }}</a></p>
+
+  <section class="hero hero--compact"><h1>{{ t('employees.title') }}</h1></section>
+
+  <p class="logs-note">{{ t('employees.note') }}</p>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{{ t('admin.col_name') }}</th>
+          <th>{{ t('admin.col_role') }}</th>
+          <th>{{ t('employees.schedule') }}</th>
+          <th>{{ t('employees.availability') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <td>{{ row.user.full_name }}</td>
+            <td><span class="role-pill">{{ t('role.' + row.user.role.value) }}</span></td>
+            <td class="data-table__mono">
+              {%- if row.day_keys -%}
+                {% for k in row.day_keys %}{{ t(k) }}{% if not loop.last %} {% endif %}{% endfor %} · {{ row.start }}–{{ row.end }}
+              {%- else -%}—{%- endif -%}
+            </td>
+            <td>
+              {% if row.availability == 'available' %}
+                <span class="avail avail--on">{{ t('employees.available') }}</span>
+              {% else %}
+                <span class="avail avail--off">{{ t('employees.off_shift') }}</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

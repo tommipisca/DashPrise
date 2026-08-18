@@ -13,6 +13,7 @@ left untouched rather than duplicated or overwritten.
 """
 
 import sys
+from datetime import time
 from pathlib import Path
 
 # Allows `python scripts/seed_users.py` to import the `app` package
@@ -25,30 +26,44 @@ from app.auth import hash_password
 from app.database import engine, init_db
 from app.models import Role, User
 
+# work_days: CSV of weekday numbers (Mon=0..Sun=6). Schedules are varied so
+# the manager's "employee status" view shows a mix of available/off-shift.
 TEST_ACCOUNTS = [
     {
         "email": "manager@dashprise.test",
         "full_name": "Marta Manager",
         "password": "manager123",
         "role": Role.MANAGER,
+        "work_days": "0,1,2,3,4",        # Mon-Fri, 09:00-17:00
+        "work_start": time(9, 0),
+        "work_end": time(17, 0),
     },
     {
         "email": "staff@dashprise.test",
         "full_name": "Sara Staff",
         "password": "staff123",
         "role": Role.STAFF,
+        "work_days": "0,1,2,3,4,5,6",    # on call any day (effectively always available)
+        "work_start": time(0, 0),
+        "work_end": time(23, 59),
     },
     {
         "email": "field@dashprise.test",
         "full_name": "Franco Field",
         "password": "field123",
         "role": Role.FIELD_WORKER,
+        "work_days": "5,6",              # weekend shift (off on weekdays)
+        "work_start": time(9, 0),
+        "work_end": time(17, 0),
     },
     {
         "email": "admin@dashprise.test",
         "full_name": "Alex Admin",
         "password": "admin123",
         "role": Role.ADMIN,
+        "work_days": "0,1,2,3,4",
+        "work_start": time(9, 0),
+        "work_end": time(18, 0),
     },
 ]
 
@@ -70,6 +85,9 @@ def main() -> None:
                 full_name=account["full_name"],
                 hashed_password=hash_password(account["password"]),
                 role=account["role"],
+                work_days=account["work_days"],
+                work_start=account["work_start"],
+                work_end=account["work_end"],
             )
             session.add(user)
             print(f"Created {account['role'].value}: {account['email']} / {account['password']}")

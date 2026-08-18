@@ -25,10 +25,47 @@ connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite")
 engine = create_engine(DATABASE_URL, connect_args=connect_args)
 
 
+# Columns added to existing tables after they were first created. `create_all`
+# only creates missing *tables*, not missing *columns*, so a dev database made
+# before a field was added would otherwise raise "no such column". This is a
+# deliberately tiny, SQLite-only, idempotent stand-in for a migration tool — a
+# real deployment would use Alembic. Defaults mirror the models so existing
+# rows get sensible values.
+_SQLITE_COLUMN_MIGRATIONS = {
+    "user": {
+        "work_days": "TEXT NOT NULL DEFAULT '0,1,2,3,4'",
+        "work_start": "TEXT NOT NULL DEFAULT '09:00:00'",
+        "work_end": "TEXT NOT NULL DEFAULT '17:00:00'",
+    },
+    "problem": {
+        "severity": "TEXT NOT NULL DEFAULT 'alarm'",
+        "escalated": "INTEGER NOT NULL DEFAULT 0",
+        "note": "TEXT",
+    },
+    "facility": {
+        "human_held": "INTEGER NOT NULL DEFAULT 0",
+    },
+}
+
+
 def init_db() -> None:
-    """Creates any tables that don't exist yet. Safe to call every
-    startup: existing tables are left untouched."""
+    """Creates any tables that don't exist yet, then patches in any newly
+    added columns on existing SQLite tables. Safe to call every startup."""
     SQLModel.metadata.create_all(engine)
+    _run_sqlite_column_migrations()
+
+
+def _run_sqlite_column_migrations() -> None:
+    if not DATABASE_URL.startswith("sqlite"):
+        return
+    with engine.begin() as conn:
+        for table, columns in _SQLITE_COLUMN_MIGRATIONS.items():
+            existing = {row[1] for row in conn.exec_driver_sql(f'PRAGMA table_info("{table}")')}
+            if not existing:
+                continue  # brand-new table — create_all already gave it every column
+            for name, ddl in columns.items():
+                if name not in existing:
+                    conn.exec_driver_sql(f'ALTER TABLE "{table}" ADD COLUMN {name} {ddl}')
 
 
 def get_session():

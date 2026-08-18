@@ -46,6 +46,30 @@
     </div>
 
     <div class="field">
+      <span class="field-label">{{ t('admin.field_work_days') }}</span>
+      <div class="weekday-picker">
+        {% for i in range(7) %}
+          <label class="weekday-check">
+            <input type="checkbox" name="work_days" value="{{ i }}"
+                   {% if (i|string) in form.work_days %}checked{% endif %}>
+            <span>{{ t('weekday.' + ['mon','tue','wed','thu','fri','sat','sun'][i]) }}</span>
+          </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label for="work_start">{{ t('admin.field_work_start') }}</label>
+        <input type="time" id="work_start" name="work_start" value="{{ form.work_start }}" required>
+      </div>
+      <div class="field">
+        <label for="work_end">{{ t('admin.field_work_end') }}</label>
+        <input type="time" id="work_end" name="work_end" value="{{ form.work_end }}" required>
+      </div>
+    </div>
+
+    <div class="field">
       <label for="password">{{ t('login.password') }}</label>
       <input type="password" id="password" name="password" autocomplete="new-password"
              {% if mode == 'new' %}required{% endif %}>

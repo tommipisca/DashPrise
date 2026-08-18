@@ -534,6 +534,43 @@ a.dash-card::after {
 }
 a.dash-card:hover::after { transform: scaleX(1); }
 
+/* Sites card when a site is in (unattended) alarm: the border "breathes"
+   and a red dot + label flag it. The label carries the meaning in text, so
+   it's never colour-only; under reduced motion nothing animates but the
+   alarm border and red dot stay, so no information is lost. */
+.dash-card--alert { border-color: var(--color-alarm); }
+
+.dash-card__alarm {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-alarm); /* >= 5.4:1 on surface */
+}
+.dash-card__alarm-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-alarm);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dash-card--alert { animation: dp-card-pulse 1.6s ease-in-out infinite; }
+  .dash-card__alarm-dot { animation: dp-pulse 1.4s ease-in-out infinite; }
+}
+
+@keyframes dp-card-pulse {
+  0%, 100% { border-color: var(--color-alarm); }
+  50% { border-color: color-mix(in srgb, var(--color-alarm) 30%, var(--color-border)); }
+}
+
 .dash-card__title {
   font-size: 1.15rem;
   font-weight: 700;
@@ -743,6 +780,24 @@ a.dash-card:hover::after { transform: scaleX(1); }
 
 .facility-card__ack-form { margin: 0; }
 
+/* "Details →" link on a field worker's alarm/attention card — opens the site
+   detail page where they resolve or complete the episode. Kept as a small
+   inline link so it can sit beside the "take ownership" button. */
+.facility-card__detail-link {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: var(--color-accent);
+  text-decoration: none;
+}
+.facility-card__detail-link::after { content: " \2192"; }
+.facility-card__detail-link:hover { text-decoration: underline; }
+
+/* Spacing before the field worker's attention list, so its heading isn't glued
+   to the alarm list above it. */
+.field-attention { margin-top: var(--space-6); }
+
 /* ============================ Admin: section head ============================ */
 .section-head {
   display: flex;
@@ -906,4 +961,152 @@ a.dash-card:hover::after { transform: scaleX(1); }
 }
 .log-result--ok { color: var(--color-healthy); border-color: var(--color-healthy); }   /* >= 4.5:1 on surface */
 .log-result--fail { color: var(--color-alarm); border-color: var(--color-alarm); }      /* >= 5.4:1 on surface */
+.log-result--warn { color: var(--color-warning); border-color: var(--color-warning); }  /* >= 5.0:1 on surface */
+
+/* ============================ Employee status ============================ */
+.avail {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  padding: 0.12rem var(--space-2);
+}
+.avail--on { color: var(--color-healthy); border-color: var(--color-healthy); }
+.avail--off { color: var(--color-text-muted); border-color: var(--color-border-strong); }
+
+/* Work-schedule inputs in the admin user form. */
+.field-row { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+.field-row .field { flex: 1; min-width: 8rem; }
+
+/* A non-<label> group heading, styled like the field labels. */
+.field-label {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.weekday-picker { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.weekday-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0.25rem var(--space-2);
+}
+
+/* ============================ Facility detail ============================ */
+/* Manager list: the whole site card is a link to the detail page. On hover
+   it slides to the right and leaves a faint dashed "footprint" behind — the
+   wrapper's silhouette showing where the card rested. */
+.facility-card-wrap {
+  position: relative;
+  list-style: none;
+}
+.facility-card-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--color-border-strong);
+  background: var(--color-surface-2);
+  opacity: 0;
+  transition: opacity var(--transition-med);
+  pointer-events: none; /* decorative footprint must never block clicks on the card */
+}
+.facility-card-wrap:hover::before { opacity: 1; }
+
+.facility-card--link {
+  text-decoration: none;
+  color: var(--color-text);
+  transition: transform var(--transition-med), box-shadow var(--transition-med),
+    border-color var(--transition-fast);
+}
+.facility-card--link:hover {
+  transform: translateX(6px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.detail-since {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+}
+
+.detail-panel {
+  max-width: 40rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-alarm);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: var(--space-5);
+}
+/* An active attention (warning) uses the amber accent instead of alarm red. */
+.detail-panel--warning { border-left-color: var(--color-warning); }
+.detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin-bottom: var(--space-3);
+}
+.detail-meta span { font-size: 0.92rem; }
+
+.assign-form { margin: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.assign-form__row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+.assign-form select {
+  flex: 1;
+  min-width: 12rem;
+  font: inherit;
+  padding: 0.5rem var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+
+.detail-history {
+  max-width: 48rem;
+  margin-top: var(--space-6); /* clear gap between the active panel / problem log / attention log */
+}
+
+.note-form {
+  margin: var(--space-3) 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.note-form__input {
+  font: inherit;
+  padding: 0.5rem var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  resize: vertical;
+  width: 100%;
+}
+.note-form .btn { align-self: flex-start; }
 

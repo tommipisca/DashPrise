@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}DashPrise — {{ t('home.card.my_sites.title') }}{% endblock %}
+
+{% block content %}
+  <p class="back-link-wrap"><a class="back-link" href="/dashboard">&larr; {{ t('home.back') }}</a></p>
+
+  <section class="hero hero--compact">
+    <h1>{{ t('home.card.my_sites.title') }}</h1>
+    <p>{{ t('home.card.my_sites.desc') }}</p>
+  </section>
+
+  {# Field worker's actionable view — the sites that currently need a human
+     (active or already-acknowledged alarms) plus attention cases. Same data
+     source / live feed as the manager sites page, filtered client-side to
+     what's actionable (see app.js). #}
+  <div id="facility-module" class="facility-module" data-role="field_worker">
+    <section aria-labelledby="alarm-list-heading">
+      <h2 id="alarm-list-heading">{{ t('dashboard.sites_needing_attention') }}</h2>
+      <ul class="facility-list facility-list--alarms" aria-live="polite"></ul>
+      <p class="module-hint facility-list__empty" hidden>{{ t('dashboard.no_sites_attention') }}</p>
+    </section>
+
+    {# Attention (warning) cases: the technician opens one to edit its
+       description or mark it completed on the site detail page. #}
+    <section aria-labelledby="attention-list-heading" class="field-attention">
+      <h2 id="attention-list-heading">{{ t('dashboard.attention_cases') }}</h2>
+      <ul class="facility-list facility-list--attention" aria-live="polite"></ul>
+      <p class="module-hint facility-list__empty-attention" hidden>{{ t('dashboard.no_attention_cases') }}</p>
+    </section>
+  </div>
+{% endblock %}

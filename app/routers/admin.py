@@ -19,6 +19,7 @@ from sqlmodel import Session, select
 
 from ..access_log import DEFAULT_LIMIT, recent_events
 from ..auth import hash_password, require_role
+from ..availability import parse_time, parse_work_days
 from ..database import get_session
 from ..models import Role, User
 from ..templating import templates
@@ -27,16 +28,43 @@ from ..user_admin import count_admins, is_last_admin, validate_user_fields
 router = APIRouter()
 
 _ROLE_VALUES = {role.value for role in Role}
+_VALID_WEEKDAYS = {"0", "1", "2", "3", "4", "5", "6"}
+
+
+def _parse_schedule(work_days, work_start, work_end, errors):
+    """Validate/normalise the work-schedule form fields, appending error keys
+    to `errors`. Returns (days_csv, start_time_or_None, end_time_or_None)."""
+    start = parse_time(work_start)
+    end = parse_time(work_end)
+    if start is None or end is None:
+        errors.append("admin.error_time_invalid")
+    elif start >= end:
+        errors.append("admin.error_time_order")
+    days_csv = ",".join(d for d in work_days if d in _VALID_WEEKDAYS)
+    return days_csv, start, end
 
 
 def _render_form(request, admin, *, mode, target=None, values=None,
                  errors=None, role_locked=False):
     if values is None:
-        values = (
-            {"email": target.email, "full_name": target.full_name, "role": target.role.value}
-            if target is not None
-            else {"email": "", "full_name": "", "role": Role.MANAGER.value}
-        )
+        if target is not None:
+            values = {
+                "email": target.email,
+                "full_name": target.full_name,
+                "role": target.role.value,
+                "work_days": [str(d) for d in sorted(parse_work_days(target.work_days))],
+                "work_start": target.work_start.strftime("%H:%M"),
+                "work_end": target.work_end.strftime("%H:%M"),
+            }
+        else:
+            values = {
+                "email": "",
+                "full_name": "",
+                "role": Role.MANAGER.value,
+                "work_days": ["0", "1", "2", "3", "4"],
+                "work_start": "09:00",
+                "work_end": "17:00",
+            }
     return templates.TemplateResponse(
         request,
         "admin_user_form.html",
@@ -85,20 +113,27 @@ def create_user(
     full_name: str = Form(...),
     role: str = Form(...),
     password: str = Form(...),
+    work_days: list[str] = Form(default=[]),
+    work_start: str = Form(...),
+    work_end: str = Form(...),
     session: Session = Depends(get_session),
     admin: User = Depends(require_role(Role.ADMIN)),
 ):
     errors = validate_user_fields(email, full_name, password, password_required=True)
     if role not in _ROLE_VALUES:
         errors.append("admin.error_role_invalid")
+    days_csv, start_t, end_t = _parse_schedule(work_days, work_start, work_end, errors)
     clean_email = email.strip()
     if clean_email and session.exec(select(User).where(User.email == clean_email)).first():
         errors.append("admin.error_email_taken")
 
     if errors:
         return _render_form(
-            request, admin, mode="new",
-            values={"email": email, "full_name": full_name, "role": role}, errors=errors,
+            request, admin, mode="new", errors=errors,
+            values={
+                "email": email, "full_name": full_name, "role": role,
+                "work_days": work_days, "work_start": work_start, "work_end": work_end,
+            },
         )
 
     session.add(User(
@@ -106,6 +141,9 @@ def create_user(
         full_name=full_name.strip(),
         hashed_password=hash_password(password),
         role=Role(role),
+        work_days=days_csv,
+        work_start=start_t,
+        work_end=end_t,
     ))
     session.commit()
     return RedirectResponse("/admin/users", status_code=303)
@@ -135,6 +173,9 @@ def update_user(
     full_name: str = Form(...),
     role: str = Form(...),
     password: str = Form(""),
+    work_days: list[str] = Form(default=[]),
+    work_start: str = Form(...),
+    work_end: str = Form(...),
     session: Session = Depends(get_session),
     admin: User = Depends(require_role(Role.ADMIN)),
 ):
@@ -145,6 +186,7 @@ def update_user(
     errors = validate_user_fields(email, full_name, password, password_required=False)
     if role not in _ROLE_VALUES:
         errors.append("admin.error_role_invalid")
+    days_csv, start_t, end_t = _parse_schedule(work_days, work_start, work_end, errors)
     clean_email = email.strip()
     duplicate = session.exec(select(User).where(User.email == clean_email)).first()
     if duplicate is not None and duplicate.id != target.id:
@@ -156,14 +198,19 @@ def update_user(
 
     if errors:
         return _render_form(
-            request, admin, mode="edit", target=target,
-            values={"email": email, "full_name": full_name, "role": role},
-            errors=errors, role_locked=role_locked,
+            request, admin, mode="edit", target=target, errors=errors, role_locked=role_locked,
+            values={
+                "email": email, "full_name": full_name, "role": role,
+                "work_days": work_days, "work_start": work_start, "work_end": work_end,
+            },
         )
 
     target.email = clean_email
     target.full_name = full_name.strip()
     target.role = Role(role)
+    target.work_days = days_csv
+    target.work_start = start_t
+    target.work_end = end_t
     if password:  # blank => keep the current password
         target.hashed_password = hash_password(password)
     session.add(target)

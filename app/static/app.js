@@ -249,6 +249,7 @@ function renderAll(role) {
     renderFacilityList();
   } else if (role === "field_worker") {
     renderAlarmList();
+    renderAttentionList();
   }
 }
 
@@ -318,7 +319,7 @@ function renderFacilityList() {
   visible
     .slice()
     .sort((a, b) => a.name.localeCompare(b.name))
-    .forEach((facility) => list.appendChild(buildFacilityListItem(facility)));
+    .forEach((facility) => list.appendChild(buildFacilityListItem(facility, { linkDetail: true })));
 }
 
 function renderAlarmList() {
@@ -336,7 +337,9 @@ function renderAlarmList() {
   needsAttention
     .slice()
     .sort((a, b) => STATUS_SEVERITY[b.status] - STATUS_SEVERITY[a.status])
-    .forEach((facility) => list.appendChild(buildFacilityListItem(facility, { withAcknowledge: true })));
+    .forEach((facility) =>
+      list.appendChild(buildFacilityListItem(facility, { withAcknowledge: true, detailLink: true }))
+    );
 
   list.hidden = needsAttention.length === 0;
   if (emptyMessage) {
@@ -344,12 +347,46 @@ function renderAlarmList() {
   }
 }
 
-function buildFacilityListItem(facility, { withAcknowledge = false } = {}) {
+// Field-worker attention (warning) list: sites the technician can open to edit
+// the episode's description or mark it completed on the detail page. Same live
+// data source as the alarm list, filtered to WARNING.
+function renderAttentionList() {
+  const list = document.querySelector(".facility-list--attention");
+  const emptyMessage = document.querySelector(".facility-list__empty-attention");
+  if (!list) {
+    return;
+  }
+
+  const warnings = facilities.filter((f) => f.status === "warning");
+
+  list.innerHTML = "";
+  warnings
+    .slice()
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .forEach((facility) =>
+      list.appendChild(buildFacilityListItem(facility, { detailLink: true }))
+    );
+
+  list.hidden = warnings.length === 0;
+  if (emptyMessage) {
+    emptyMessage.hidden = warnings.length > 0;
+  }
+}
+
+function buildFacilityListItem(facility, { withAcknowledge = false, linkDetail = false, detailLink = false } = {}) {
   const item = document.createElement("li");
-  item.className = "facility-card";
   item.dataset.facilityId = facility.id;
-  // Drives the status-coloured left rail on the card (see style.css).
-  item.dataset.status = facility.status;
+
+  // On the manager list the WHOLE card is a link to the site detail page; on
+  // the field-worker list the card is a plain <li> (it holds an action
+  // button, and the detail page is manager-only).
+  const card = linkDetail ? document.createElement("a") : item;
+  card.className = "facility-card" + (linkDetail ? " facility-card--link" : "");
+  card.dataset.status = facility.status; // status-coloured left rail (style.css)
+  if (linkDetail) {
+    card.href = `/dashboard/sites/${facility.id}`;
+    item.className = "facility-card-wrap"; // holds the "footprint" behind the card
+  }
 
   const dot = document.createElement("span");
   dot.className = `status-dot ${STATUS_VISUAL_CLASS[facility.status]}`;
@@ -366,7 +403,19 @@ function buildFacilityListItem(facility, { withAcknowledge = false } = {}) {
     status.textContent += ` (${facility.acknowledged_by})`;
   }
 
-  item.append(dot, name, status);
+  card.append(dot, name, status);
+
+  // A plain link to the site detail page, where a field worker resolves an
+  // alarm they hold or edits/completes an attention case. Kept as a separate
+  // inner link (not a whole-card link) so it can coexist with the inline
+  // "take ownership" button on the same card.
+  if (detailLink) {
+    const link = document.createElement("a");
+    link.className = "facility-card__detail-link";
+    link.href = `/dashboard/sites/${facility.id}`;
+    link.textContent = t("detail.details_link");
+    card.appendChild(link);
+  }
 
   if (withAcknowledge && facility.status === "alarm") {
     const form = document.createElement("form");
@@ -380,9 +429,12 @@ function buildFacilityListItem(facility, { withAcknowledge = false } = {}) {
     button.textContent = t("facility.take_ownership");
 
     form.appendChild(button);
-    item.appendChild(form);
+    card.appendChild(form);
   }
 
+  if (linkDetail) {
+    item.appendChild(card);
+  }
   return item;
 }
 
