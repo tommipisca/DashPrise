@@ -1,17 +1,19 @@
 # DashPrise
 
-Unified internal operations dashboard with role-based views (manager/staff/field worker).
+Unified internal operations dashboard with role-based views (manager, staff, field worker, admin, HR).
 
-DashPrise is a personal project exploring what an internal company tool looks like when it's *one* platform instead of a pile of separate, specialized ones (a print manager here, a time-tracking app there, a shared drive somewhere else). Everyone signs in to the same place; what they see depends on their role.
+DashPrise is a personal project exploring what an internal company tool looks like when it's *one* platform instead of a pile of separate, specialized ones (a print manager here, a time-tracking app there, a shared drive somewhere else). Everyone signs in to the same place; what they see depends on their role. The UI is bilingual (English/Italian) with light and dark themes.
 
 ## Vision
 
-The long-term idea is a single dashboard covering most of what a small-to-mid-size company currently juggles across disconnected tools — self-hosted, so it runs on the company's own network instead of depending on third-party cloud services. Planned/considered modules, roughly in the order they're likely to get built:
+The long-term idea is a single dashboard covering most of what a small-to-mid-size company currently juggles across disconnected tools — self-hosted, so it runs on the company's own network instead of depending on third-party cloud services. Modules, roughly in the order they're built:
 
-1. **Facility status monitoring** (first module) — a map of company sites/facilities with live status (healthy / warning / active issue / issue being handled), so managers get an at-a-glance view instead of digging through emails. Currently built with **simulated data**; in production it's designed to pull real status from the company's own systems (the simulated feed is a dev/portfolio stand-in for that, swappable at a single point). Either way, DashPrise is a visualization layer, not a certified monitoring/alarm system, and must never be relied on as one. See "A note on scope" below.
-2. **Staff/team availability** — who's on leave, who's reachable, filterable by role.
-3. **Lightweight file changelog** — a human-readable "who changed this file and why" history for shared documents, without requiring anyone to learn Git.
-4. **Device/resource management** — e.g. finding and using the right shared printer via a floor map instead of a long device list.
+1. **Facility status monitoring** *(built)* — a live map of company sites with status (healthy / warning / active alarm / alarm being handled), updated over WebSocket, so managers get an at-a-glance view instead of digging through emails. A field worker can take an alarm in charge, describe it and resolve it; each site has a detail page with a full problem/attention episode log. Currently built with **simulated data**; in production it's designed to pull real status from the company's own systems (the simulated feed is a dev/portfolio stand-in, swappable at a single point). Either way, DashPrise is a visualization layer, not a certified monitoring/alarm system, and must never be relied on as one. See "A note on scope" below.
+2. **Employee status & leave** *(built)* — availability computed from each person's work schedule (and their approved leave), plus a leave module: anyone can request time off, HR and admins review/approve them, and a per-employee detail shows their schedule and leave at a glance.
+3. **User administration** *(built)* — an admin role with a screen to create/edit/remove accounts and an access log, replacing the dev seed script.
+4. **Lightweight file changelog** *(planned)* — a human-readable "who changed this file and why" history for shared documents, without requiring anyone to learn Git.
+5. **Device/resource management** *(planned)* — e.g. finding and using the right shared printer via a floor map instead of a long device list.
+6. **HR complaints** *(planned)* — handling employee complaints/cases alongside leave.
 
 This list is a roadmap, not a promise — modules will only get built if the ones before them turn out well.
 
@@ -25,8 +27,10 @@ What stays fixed is a boundary of *responsibility*, not of data: DashPrise is a 
 
 - Python 3 + [FastAPI](https://fastapi.tiangolo.com/)
 - [SQLModel](https://sqlmodel.tiangolo.com/) (SQLAlchemy + Pydantic) with SQLite for local development
-- Cookie-based sessions (Starlette's `SessionMiddleware`) for authentication — no self-registration; accounts are provisioned by an admin (currently: a seed script, see below)
-- Server-rendered Jinja2 templates + plain CSS/JS, the same progressive-enhancement approach used in [PaperSieve](https://github.com/tommipisca/PaperSieve) — a real-time module (WebSockets) will be the first place this app reaches for more JS than that
+- Cookie-based sessions (Starlette's `SessionMiddleware`) for authentication — no self-registration; accounts are provisioned by an admin (a seed script for development; an admin screen in the app)
+- Live facility updates over **WebSockets**; a background task simulates the status feed
+- Server-rendered Jinja2 templates + plain CSS/JS, progressive-enhancement first (forms work without JS; JS enhances where it helps), the same approach used in [PaperSieve](https://github.com/tommipisca/PaperSieve)
+- Lightweight in-house **internationalization** (EN/IT JSON catalogs, no external i18n library) and a semantic-token **light/dark theme** system, both WCAG-AA checked
 
 ## Local setup
 
@@ -42,44 +46,64 @@ source .venv/bin/activate      # on Windows: .venv\Scripts\activate
 # 3. Install dependencies
 pip install -r requirements.txt
 
-# 4. Create test accounts (one per role)
-python scripts/seed_users.py
+# 4. Seed development data
+python scripts/seed_users.py       # one test account per role
+python scripts/seed_facilities.py  # simulated sites across regions
+python scripts/seed_leave.py       # a few sample leave requests (optional)
 
 # 5. Run the app locally
 uvicorn app.main:app --reload
 ```
 
-The app will be available at `http://127.0.0.1:8000`. Log in with one of the accounts printed by the seed script (e.g. `manager@dashprise.test` / `manager123`).
+The app will be available at `http://127.0.0.1:8000`. Log in with one of the accounts printed by the seed script — password is `{role}123`:
 
-On first run, a SQLite database is automatically created at `dashprise.db` (excluded from git).
+| Role | Email | Sees |
+|------|-------|------|
+| Manager | `manager@dashprise.test` | Sites map, employee status, site detail |
+| Field worker | `field@dashprise.test` | Their alarms/attention, take-in-charge & resolve |
+| Admin | `admin@dashprise.test` | User management, access log, leave review |
+| HR | `hr@dashprise.test` | Leave management, employee status |
+| Staff | `staff@dashprise.test` | (office modules are on the roadmap) |
+
+Everyone also has a **"My leave"** page. On first run a SQLite database is created at `dashprise.db` (excluded from git). Catalogs are loaded once at import, so a `.json` translation edit needs a server restart (`--reload` watches `*.py` only; use `--reload-include "*.json"` to hot-reload them).
 
 ## Project structure
 
 ```
 DashPrise/
 ├── app/
-│   ├── main.py            # FastAPI app instance, middleware, routing
-│   ├── database.py        # SQLModel engine/session setup
-│   ├── models.py          # User model + Role enum
-│   ├── auth.py             # password hashing, session helpers, role-based access
-│   ├── routers/
-│   │   ├── auth.py         # /login, /logout
-│   │   └── dashboard.py    # /dashboard
-│   ├── templates/          # Jinja2 templates
-│   └── static/             # CSS + JS
-├── scripts/
-│   └── seed_users.py       # dev-only: creates one test account per role
-├── requirements.txt
+│   ├── main.py            # FastAPI app, middleware, routing, lifespan
+│   ├── database.py        # SQLModel engine/session + tiny SQLite column migrations
+│   ├── models.py          # User (+ Role enum, work schedule), Facility, Problem,
+│   │                      #   LeaveRequest, AccessEvent
+│   ├── auth.py            # password hashing, session helpers, require_role(...)
+│   ├── simulation.py      # background task: simulated facility-status feed
+│   ├── ws.py              # WebSocket broadcast helpers
+│   ├── availability.py    # employee availability (schedule + approved leave)
+│   ├── problems.py        # site problem/attention episode lifecycle
+│   ├── leave.py           # leave-request validation + review rules
+│   ├── i18n.py / templating.py  # in-house EN/IT i18n
+│   ├── routers/           # auth, dashboard, facilities, leave, admin, language, theme
+│   ├── templates/         # Jinja2 templates
+│   └── static/            # style.css (design tokens) + app.js
+├── scripts/               # dev-only seeders (users, facilities, leave, resets)
+├── tests/                 # pytest unit tests (+ Playwright browser smoke tests)
+├── requirements.txt / requirements-dev.txt
 └── README.md
 ```
 
 ## Roadmap
 
-- [ ] Facility status map (simulated data), live updates via WebSocket
-- [ ] Staff/team availability view
+- [x] Facility status map (simulated data), live updates via WebSocket
+- [x] Site detail with problem/attention episode log; field-worker take-in-charge & resolve
+- [x] Admin role + screen for managing user accounts (replacing the seed script) + access log
+- [x] Internationalization (EN/IT) and light/dark themes
+- [x] Employee availability view (schedule-based) + per-employee detail
+- [x] HR role
+- [x] Leave (ferie) module — requests for everyone, HR/admin review, availability integration
+- [ ] HR complaints module
 - [ ] Lightweight per-file changelog
 - [ ] Device/resource management (starting with shared printers)
-- [x] Admin role + screen for managing user accounts (replacing the seed script)
 
 ## License
 
