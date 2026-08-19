@@ -12,7 +12,18 @@
     <p>{{ t('leave.manage_intro') }}</p>
   </section>
 
-  <section class="detail-history">
+  <section aria-labelledby="manage-requests-heading" class="detail-history{% if view == 'calendar' %} detail-history--wide{% endif %}">
+    <div class="section-head">
+      <h2 id="manage-requests-heading">{{ t('leave.manage_requests') }}</h2>
+      {% set toggle_base = "/dashboard/leave/manage" %}
+      {% include "_view_toggle.html" %}
+    </div>
+
+    {% if view == 'calendar' %}
+      {% include "_leave_calendar.html" %}
+    {% else %}
+    {# The calendar is the only place everybody's absences appear side by side:
+       reviewers need to see overlaps. Approve/reject stay in the list. #}
     {% if requests %}
       <div class="table-wrap">
         <table class="data-table">
@@ -61,6 +72,7 @@
       </div>
     {% else %}
       <p class="module-hint">{{ t('leave.no_requests_manage') }}</p>
+    {% endif %}
     {% endif %}
   </section>
 {% endblock %}

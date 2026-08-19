@@ -49,8 +49,16 @@
     </form>
   </section>
 
-  <section aria-labelledby="my-requests-heading" class="detail-history">
-    <h2 id="my-requests-heading">{{ t('leave.my_requests') }}</h2>
+  <section aria-labelledby="my-requests-heading" class="detail-history{% if view == 'calendar' %} detail-history--wide{% endif %}">
+    <div class="section-head">
+      <h2 id="my-requests-heading">{{ t('leave.my_requests') }}</h2>
+      {% set toggle_base = "/dashboard/leave" %}
+      {% include "_view_toggle.html" %}
+    </div>
+
+    {% if view == 'calendar' %}
+      {% include "_leave_calendar.html" %}
+    {% else %}
     {% if requests %}
       <div class="table-wrap">
         <table class="data-table">
@@ -84,6 +92,7 @@
       </div>
     {% else %}
       <p class="module-hint">{{ t('leave.no_requests') }}</p>
+    {% endif %}
     {% endif %}
   </section>
 {% endblock %}

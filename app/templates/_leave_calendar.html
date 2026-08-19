@@ -1,0 +1,90 @@
+{#
+  Month calendar for the leave module — the ?view=calendar half of my_leave.html.
+
+  Context comes from routers/leave.build_calendar (grid + entries + prev/next
+  targets + `cal_base`, the page this calendar lives on). WHOSE absences these
+  are is decided by the calling route's query — see app/calendar_view.py's
+  docstring. Navigation is plain links, so the view works without JavaScript.
+
+  `cal_label` picks what a chip says: "name" on the all-employees calendar,
+  "type" when every entry belongs to the same person (My leave, an employee's
+  detail) and the name would just repeat.
+#}
+  <div class="cal-head">
+    <h3>{{ t('month.' ~ cal_month) }} {{ cal_year }}</h3>
+    <div class="cal-nav">
+      <a class="btn btn-secondary btn-sm"
+         href="{{ cal_base }}?view=calendar&amp;year={{ cal_prev[0] }}&amp;month={{ cal_prev[1] }}"
+         aria-label="{{ t('leave.cal_prev') }}">&larr;</a>
+      <a class="btn btn-secondary btn-sm"
+         href="{{ cal_base }}?view=calendar">{{ t('leave.cal_today') }}</a>
+      <a class="btn btn-secondary btn-sm"
+         href="{{ cal_base }}?view=calendar&amp;year={{ cal_next[0] }}&amp;month={{ cal_next[1] }}"
+         aria-label="{{ t('leave.cal_next') }}">&rarr;</a>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="cal-table">
+      <caption class="visually-hidden">{{ t('leave.cal_title') }} — {{ t('month.' ~ cal_month) }} {{ cal_year }}</caption>
+      <thead>
+        <tr>
+          {% for key in cal_weekday_keys %}
+            <th scope="col">{{ t(key) }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for week in cal_weeks %}
+          <tr>
+            {% for day in week %}
+              {% set entries = cal_entries.get(day.date, []) %}
+              <td class="cal-day{% if not day.in_month %} cal-day--outside{% endif %}{% if day.date == cal_today %} cal-day--today{% endif %}">
+                <span class="cal-day__num">
+                  {{ day.date.day }}
+                  {% if day.date == cal_today %}<span class="visually-hidden">({{ t('leave.cal_today') }})</span>{% endif %}
+                </span>
+                {% for e in entries %}
+                  {% set who = t('leave.cal_you') if e.is_own else e.request.user_name %}
+                  {% set label = t('leave.type_' + e.request.leave_type.value) %}
+                  {% set state = t('leave.status_' + e.request.status.value) %}
+                  {% set chip_text = who if cal_label == 'name' else label %}
+                  <span class="cal-chip{% if e.is_own %} cal-chip--own{% endif %}{% if e.request.status.value == 'pending' %} cal-chip--pending{% endif %}"
+                        title="{{ who }} — {{ label }} — {{ state }}">
+                    <span class="cal-chip__who">{{ chip_text }}</span>
+                    {% if e.request.status.value == 'pending' %}
+                      <span class="cal-chip__tag">{{ state }}</span>
+                    {% endif %}
+                    <span class="visually-hidden">{% if cal_label == 'name' %}— {{ label }}{% else %}— {{ who }}{% endif %} — {{ state }}</span>
+                  </span>
+                {% endfor %}
+              </td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if not cal_entries %}
+    <p class="module-hint">{{ t('leave.cal_none') }}</p>
+  {% endif %}
+
+  {# The legend names only what is on THIS month's grid (cal_has_* come from
+     calendar_view.calendar_context), so it never explains a state the reader
+     can't see — and disappears entirely when there is nothing to explain.
+     Only the all-employees calendar mixes people, so only it distinguishes
+     "yours" from "a colleague's". #}
+  {% set show_own = cal_label == 'name' and cal_has_own %}
+  {% if show_own or cal_has_pending %}
+    <p class="cal-legend">
+      <span class="eyebrow">{{ t('leave.cal_legend') }}</span>
+      {% if show_own %}
+        <span class="cal-legend__item"><span class="cal-chip cal-chip--own" aria-hidden="true"></span>{{ t('leave.cal_legend_own') }}</span>
+        <span class="cal-legend__item"><span class="cal-chip" aria-hidden="true"></span>{{ t('leave.cal_legend_other') }}</span>
+      {% endif %}
+      {% if cal_has_pending %}
+        <span class="cal-legend__item"><span class="cal-chip cal-chip--pending" aria-hidden="true"></span>{{ t('leave.cal_legend_pending') }}</span>
+      {% endif %}
+    </p>
+  {% endif %}

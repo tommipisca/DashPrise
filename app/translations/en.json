@@ -1,21 +1,17 @@
 {
   "a11y.skip_to_content": "Skip to main content",
-
   "nav.logout": "Log out",
-
   "role.manager": "Manager",
   "role.staff": "Staff",
   "role.field_worker": "Field worker",
   "role.admin": "Admin",
   "role.hr": "HR",
-
   "login.page_title": "Log in",
   "login.tagline": "Sign in with your company account.",
   "login.email": "Email",
   "login.password": "Password",
   "login.submit": "Log in",
   "login.error_invalid": "Incorrect email or password.",
-
   "dashboard.page_title": "Dashboard",
   "dashboard.welcome": "Hi, {name}",
   "dashboard.signed_in_as": "Signed in as {role}.",
@@ -31,21 +27,19 @@
   "dashboard.no_sites_attention": "No sites currently need attention.",
   "dashboard.attention_cases": "Attention cases",
   "dashboard.no_attention_cases": "No attention cases right now.",
-
   "facility.take_ownership": "Take ownership",
-
   "status.healthy": "Healthy",
   "status.warning": "Warning",
   "status.alarm_unattended": "Alarm — unattended",
   "status.alarm_being_handled": "Alarm — being handled",
-
   "severity.healthy": "Healthy",
   "severity.warning": "Warning",
   "severity.alarm": "Alarm",
-
-  "common.site_count": { "one": "{count} site", "other": "{count} sites" },
+  "common.site_count": {
+    "one": "{count} site",
+    "other": "{count} sites"
+  },
   "map.region_summary": "{region}: {sites}, {status}",
-
   "home.sections_heading": "Sections",
   "home.coming_soon": "Coming soon",
   "home.back": "Back to dashboard",
@@ -67,14 +61,12 @@
   "home.card.complaints.title": "Complaints",
   "home.card.complaints.desc": "Handle employee complaints and cases.",
   "dashboard.site_list": "Site list",
-
   "home.card.users.title": "Users",
   "home.card.users.desc": "Add, edit and remove accounts.",
   "home.card.settings.title": "System settings",
   "home.card.settings.desc": "Global configuration and defaults.",
   "home.card.logs.title": "Access logs",
   "home.card.logs.desc": "Who signed in, and when.",
-
   "admin.users_title": "Users",
   "admin.new_user": "New user",
   "admin.edit_user": "Edit user",
@@ -103,7 +95,6 @@
   "admin.field_work_end": "End",
   "admin.error_time_invalid": "Enter valid start and end times.",
   "admin.error_time_order": "Start must be before end.",
-
   "employees.title": "Employee status",
   "employees.note": "Availability is computed from each person's work schedule (company time).",
   "employees.schedule": "Schedule",
@@ -113,7 +104,6 @@
   "employees.on_leave": "On leave",
   "employees.leave_heading": "Leave",
   "employees.no_leave": "No leave requests.",
-
   "leave.my_title": "My leave",
   "leave.my_intro": "Request time off and track your requests.",
   "leave.new_request": "New request",
@@ -148,7 +138,6 @@
   "leave.error_dates_required": "Enter valid start and end dates.",
   "leave.error_date_order": "The end date must be on or after the start date.",
   "leave.error_type_invalid": "Choose a valid leave type.",
-
   "detail.back_to_sites": "Back to sites",
   "detail.active_problem": "Active problem",
   "detail.detected": "Detected",
@@ -181,7 +170,6 @@
   "detail.resolve_submit": "Mark resolved",
   "detail.complete_submit": "Mark completed",
   "detail.held_by_other": "Another field worker is already handling this alarm.",
-
   "weekday.mon": "Mon",
   "weekday.tue": "Tue",
   "weekday.wed": "Wed",
@@ -204,10 +192,34 @@
   "admin.error_last_admin_role": "You can't change the role of the only admin.",
   "admin.error_cannot_delete_self": "You can't delete your own account.",
   "admin.error_cannot_delete_last_admin": "You can't delete the only admin.",
-
   "lang.switch_label": "Language",
-
   "theme.switch_label": "Theme",
   "theme.light": "Light",
-  "theme.dark": "Dark"
+  "theme.dark": "Dark",
+  "leave.view_label": "View",
+  "leave.view_list": "List",
+  "leave.view_calendar": "Calendar",
+  "leave.cal_title": "Leave calendar",
+  "leave.cal_prev": "Previous month",
+  "leave.cal_next": "Next month",
+  "leave.cal_today": "Today",
+  "leave.cal_you": "You",
+  "leave.cal_none": "No leave to show this month.",
+  "leave.cal_legend": "Legend",
+  "leave.cal_legend_own": "Your leave",
+  "leave.cal_legend_other": "Colleague on leave",
+  "leave.cal_legend_pending": "Pending (not yet approved)",
+  "month.1": "January",
+  "month.2": "February",
+  "month.3": "March",
+  "month.4": "April",
+  "month.5": "May",
+  "month.6": "June",
+  "month.7": "July",
+  "month.8": "August",
+  "month.9": "September",
+  "month.10": "October",
+  "month.11": "November",
+  "month.12": "December",
+  "leave.manage_requests": "Requests"
 }

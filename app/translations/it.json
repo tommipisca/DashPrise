@@ -1,21 +1,17 @@
 {
   "a11y.skip_to_content": "Salta al contenuto principale",
-
   "nav.logout": "Esci",
-
   "role.manager": "Manager",
   "role.staff": "Staff",
   "role.field_worker": "Tecnico",
   "role.admin": "Admin",
   "role.hr": "HR",
-
   "login.page_title": "Accedi",
   "login.tagline": "Accedi con l'account aziendale.",
   "login.email": "Email",
   "login.password": "Password",
   "login.submit": "Accedi",
   "login.error_invalid": "Email o password non corretti.",
-
   "dashboard.page_title": "Dashboard",
   "dashboard.welcome": "Ciao, {name}",
   "dashboard.signed_in_as": "Hai effettuato l'accesso come {role}.",
@@ -31,21 +27,19 @@
   "dashboard.no_sites_attention": "Nessun sito richiede attenzione al momento.",
   "dashboard.attention_cases": "Casi di attenzione",
   "dashboard.no_attention_cases": "Nessun caso di attenzione al momento.",
-
   "facility.take_ownership": "Prendi in carico",
-
   "status.healthy": "Regolare",
   "status.warning": "Attenzione",
   "status.alarm_unattended": "Allarme — non gestito",
   "status.alarm_being_handled": "Allarme — in gestione",
-
   "severity.healthy": "Regolare",
   "severity.warning": "Attenzione",
   "severity.alarm": "Allarme",
-
-  "common.site_count": { "one": "{count} sito", "other": "{count} siti" },
+  "common.site_count": {
+    "one": "{count} sito",
+    "other": "{count} siti"
+  },
   "map.region_summary": "{region}: {sites}, {status}",
-
   "home.sections_heading": "Sezioni",
   "home.coming_soon": "In arrivo",
   "home.back": "Torna alla dashboard",
@@ -67,14 +61,12 @@
   "home.card.complaints.title": "Gestione reclami",
   "home.card.complaints.desc": "Gestisci i reclami e le segnalazioni del personale.",
   "dashboard.site_list": "Elenco siti",
-
   "home.card.users.title": "Utenti",
   "home.card.users.desc": "Aggiungi, modifica e rimuovi account.",
   "home.card.settings.title": "Impostazioni di sistema",
   "home.card.settings.desc": "Configurazione globale e valori predefiniti.",
   "home.card.logs.title": "Log di accesso",
   "home.card.logs.desc": "Chi ha effettuato l'accesso, e quando.",
-
   "admin.users_title": "Utenti",
   "admin.new_user": "Nuovo utente",
   "admin.edit_user": "Modifica utente",
@@ -103,7 +95,6 @@
   "admin.field_work_end": "Fine",
   "admin.error_time_invalid": "Inserisci orari di inizio e fine validi.",
   "admin.error_time_order": "L'inizio deve precedere la fine.",
-
   "employees.title": "Stato dipendenti",
   "employees.note": "La disponibilità è calcolata dagli orari di lavoro di ciascuno (ora aziendale).",
   "employees.schedule": "Orario",
@@ -113,7 +104,6 @@
   "employees.on_leave": "In ferie",
   "employees.leave_heading": "Ferie",
   "employees.no_leave": "Nessuna richiesta di ferie.",
-
   "leave.my_title": "Le mie ferie",
   "leave.my_intro": "Richiedi ferie e monitora le tue richieste.",
   "leave.new_request": "Nuova richiesta",
@@ -148,7 +138,6 @@
   "leave.error_dates_required": "Inserisci date di inizio e fine valide.",
   "leave.error_date_order": "La data di fine deve essere uguale o successiva a quella di inizio.",
   "leave.error_type_invalid": "Scegli un tipo di assenza valido.",
-
   "detail.back_to_sites": "Torna ai siti",
   "detail.active_problem": "Problema attivo",
   "detail.detected": "Rilevato",
@@ -181,7 +170,6 @@
   "detail.resolve_submit": "Segna risolto",
   "detail.complete_submit": "Segna completato",
   "detail.held_by_other": "Un altro tecnico sta già gestendo questo allarme.",
-
   "weekday.mon": "Lun",
   "weekday.tue": "Mar",
   "weekday.wed": "Mer",
@@ -204,10 +192,34 @@
   "admin.error_last_admin_role": "Non puoi cambiare il ruolo dell'unico admin.",
   "admin.error_cannot_delete_self": "Non puoi eliminare il tuo account.",
   "admin.error_cannot_delete_last_admin": "Non puoi eliminare l'unico admin.",
-
   "lang.switch_label": "Lingua",
-
   "theme.switch_label": "Tema",
   "theme.light": "Chiaro",
-  "theme.dark": "Scuro"
+  "theme.dark": "Scuro",
+  "leave.view_label": "Vista",
+  "leave.view_list": "Elenco",
+  "leave.view_calendar": "Calendario",
+  "leave.cal_title": "Calendario ferie",
+  "leave.cal_prev": "Mese precedente",
+  "leave.cal_next": "Mese successivo",
+  "leave.cal_today": "Oggi",
+  "leave.cal_you": "Tu",
+  "leave.cal_none": "Nessuna assenza da mostrare questo mese.",
+  "leave.cal_legend": "Legenda",
+  "leave.cal_legend_own": "Le tue assenze",
+  "leave.cal_legend_other": "Collega assente",
+  "leave.cal_legend_pending": "In attesa (non ancora approvata)",
+  "month.1": "Gennaio",
+  "month.2": "Febbraio",
+  "month.3": "Marzo",
+  "month.4": "Aprile",
+  "month.5": "Maggio",
+  "month.6": "Giugno",
+  "month.7": "Luglio",
+  "month.8": "Agosto",
+  "month.9": "Settembre",
+  "month.10": "Ottobre",
+  "month.11": "Novembre",
+  "month.12": "Dicembre",
+  "leave.manage_requests": "Richieste"
 }

@@ -6,6 +6,13 @@ Two audiences, one dataset:
   * HR and admins get "Leave management" (/dashboard/leave/manage) — approve or
     reject others' requests (never their own — see app/leave.can_review).
 
+Both pages offer a list and a month calendar (?view=calendar[&year=&month=]);
+the toggle swaps only the section below. The two calendars are deliberately
+scoped differently (Tommaso, 2026-08-19): "My leave" shows the viewer's OWN
+absences and nothing else, while the all-employees calendar exists only here in
+"Leave management", where the reviewers already see everyone's requests. The
+grid itself comes from app/calendar_view.py.
+
 Approved leave covering today feeds the manager's employee-status view via
 app/availability.py. The review-lifecycle decisions live in app/leave.py so
 they can be unit-tested; this module is the DB + HTTP glue around them.
@@ -13,13 +20,14 @@ they can be unit-tested; this module is the DB + HTTP glue around them.
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 from sqlmodel import Session, select
 
 from ..auth import require_role, require_user
 from ..database import get_session
 from ..leave import can_review, validate_leave_request
+from ..leave_calendar import CALENDAR_VIEW, build_calendar, resolve_view
 from ..models import LeaveRequest, LeaveStatus, LeaveType, Role, User
 from ..templating import templates
 
@@ -41,22 +49,46 @@ def _my_requests(session: Session, user_id: int):
     ).all()
 
 
+def _leave_context(session: Session, user: User, *,
+                   view: str, year, month, errors, form) -> dict:
+    """The shared context for my_leave.html — the request form plus whichever
+    section (list or calendar) the ?view= param selected."""
+    context = {
+        "user": user,
+        "requests": _my_requests(session, user.id),
+        "leave_types": _LEAVE_TYPES,
+        "errors": errors,
+        "form": form,
+        "view": resolve_view(view),
+    }
+    if context["view"] == CALENDAR_VIEW:
+        # Personal by design: "My leave" never shows a colleague's absence.
+        context.update(build_calendar(
+            session, year=year, month=month, viewer_id=user.id,
+            base="/dashboard/leave", label="type", only_user_id=user.id,
+        ))
+    return context
+
+
+_EMPTY_FORM = {"leave_type": "vacation", "start_date": "", "end_date": "", "reason": ""}
+
+
 @router.get("/dashboard/leave")
 def my_leave(
     request: Request,
+    view: str = "list",
+    year: str = "",
+    month: str = "",
     session: Session = Depends(get_session),
     user: User = Depends(require_user),
 ):
+    # year/month arrive as raw strings so a hand-edited URL falls back to the
+    # current month (normalize_month) instead of returning a 422.
     return templates.TemplateResponse(
         request,
         "my_leave.html",
-        {
-            "user": user,
-            "requests": _my_requests(session, user.id),
-            "leave_types": _LEAVE_TYPES,
-            "errors": [],
-            "form": {"leave_type": "vacation", "start_date": "", "end_date": "", "reason": ""},
-        },
+        _leave_context(session, user, view=view, year=year, month=month,
+                       errors=[], form=dict(_EMPTY_FORM)),
     )
 
 
@@ -76,16 +108,14 @@ def create_leave(
         return templates.TemplateResponse(
             request,
             "my_leave.html",
-            {
-                "user": user,
-                "requests": _my_requests(session, user.id),
-                "leave_types": _LEAVE_TYPES,
-                "errors": errors,
-                "form": {
+            _leave_context(
+                session, user, view="list", year="", month="",
+                errors=errors,
+                form={
                     "leave_type": leave_type, "start_date": start_date,
                     "end_date": end_date, "reason": reason,
                 },
-            },
+            ),
             status_code=400,
         )
 
@@ -119,15 +149,28 @@ def cancel_leave(
 @router.get("/dashboard/leave/manage")
 def manage_leave(
     request: Request,
+    view: str = "list",
+    year: str = "",
+    month: str = "",
     session: Session = Depends(get_session),
     user: User = Depends(require_role(*LEAVE_REVIEWERS)),
 ):
     rows = session.exec(select(LeaveRequest)).all()
     # Pending first (they need action), then newest first within each group.
     rows.sort(key=lambda r: (r.status != LeaveStatus.PENDING, -(r.id or 0)))
-    return templates.TemplateResponse(
-        request, "leave_manage.html", {"user": user, "requests": rows}
-    )
+    context = {
+        "user": user,
+        "requests": rows,
+        "view": resolve_view(view),
+    }
+    if context["view"] == CALENDAR_VIEW:
+        # The ONE place everybody's absences are shown side by side: reviewers
+        # need to see overlaps before approving. Chips carry names here.
+        context.update(build_calendar(
+            session, year=year, month=month, viewer_id=user.id,
+            base="/dashboard/leave/manage", label="name",
+        ))
+    return templates.TemplateResponse(request, "leave_manage.html", context)
 
 
 def _review(session, request_id, user, new_status):

@@ -23,12 +23,18 @@ from ..availability import (
 )
 from ..database import get_session
 from ..leave import approved_user_ids_on
+from ..leave_calendar import CALENDAR_VIEW, build_calendar, resolve_view
 from ..models import Facility, FacilityStatus, LeaveRequest, LeaveStatus, Role, User
 from ..problems import assign_open_problem, open_problem_for, problems_for
 from ..templating import templates
 from ..ws import facility_payload, manager
 
 router = APIRouter()
+
+# The administrative roles that share the employee-status page: managers run the
+# team, HR plans leave against availability, admins administer people. Same page
+# for all three (Tommaso, 2026-08-19).
+EMPLOYEE_VIEW_ROLES = (Role.MANAGER, Role.HR, Role.ADMIN)
 
 # The manager landing page's navigation cards. `available` cards link to a
 # built section; the rest render as greyed-out "coming soon" placeholders
@@ -51,9 +57,12 @@ MANAGER_SECTIONS = [
 
 # The admin landing cards. Admin is people/system administration: user
 # management + leave review (admins can approve/reject like HR — see
-# routers/leave.LEAVE_REVIEWERS) + their own leave; settings/logs placeholders.
+# routers/leave.LEAVE_REVIEWERS) + employee status (the same page managers and
+# HR get — it's the administrative view of people, Tommaso 2026-08-19) + their
+# own leave; settings/logs placeholders.
 ADMIN_SECTIONS = [
     {"id": "users", "href": "/admin/users", "available": True},
+    {"id": "employees", "href": "/dashboard/employees", "available": True},
     _LEAVE_ADMIN_CARD,
     _MY_LEAVE_CARD,
     {"id": "settings", "href": None, "available": False},
@@ -142,12 +151,11 @@ def my_sites(request: Request, user: User = Depends(require_role(Role.FIELD_WORK
 def employees(
     request: Request,
     session: Session = Depends(get_session),
-    user: User = Depends(require_role(Role.MANAGER, Role.HR)),
+    user: User = Depends(require_role(*EMPLOYEE_VIEW_ROLES)),
 ):
     # Availability is COMPUTED from each user's work schedule at request time
-    # (see app/availability.py) — nothing is stored. Managers and HR (who plan
-    # leave against availability). Approved leave covering today overrides the
-    # schedule (shows "On leave").
+    # (see app/availability.py) — nothing is stored. Approved leave covering
+    # today overrides the schedule (shows "On leave").
     now = now_in_company_tz()
     on_leave_ids = approved_user_ids_on(now.date(), session.exec(select(LeaveRequest)).all())
     rows = [
@@ -167,12 +175,17 @@ def employees(
 def employee_detail(
     employee_id: int,
     request: Request,
+    view: str = "list",
+    year: str = "",
+    month: str = "",
     session: Session = Depends(get_session),
-    user: User = Depends(require_role(Role.MANAGER, Role.HR)),
+    user: User = Depends(require_role(*EMPLOYEE_VIEW_ROLES)),
 ):
     # A single employee's profile: schedule, current availability, and a
-    # simplified read-only view of their leave (approved + pending, newest
-    # first — rejected requests are left out). Managers and HR only.
+    # read-only view of their leave (approved + pending, newest first — rejected
+    # requests are left out) as either a list or a month calendar.
+    # This is where a MANAGER sees leave dates: managers get no all-employees
+    # calendar, only one person at a time (Tommaso, 2026-08-19).
     employee = session.get(User, employee_id)
     if employee is None:
         raise HTTPException(status_code=404, detail="Employee not found.")
@@ -186,19 +199,23 @@ def employee_detail(
         key=lambda r: (r.start_date, r.id or 0),
         reverse=True,
     )
-    return templates.TemplateResponse(
-        request,
-        "employee_detail.html",
-        {
-            "user": user,
-            "employee": employee,
-            "availability": compute_availability(employee, now, on_leave=on_leave).value,
-            "day_keys": [WEEKDAY_KEYS[d] for d in sorted(parse_work_days(employee.work_days))],
-            "start": employee.work_start.strftime("%H:%M"),
-            "end": employee.work_end.strftime("%H:%M"),
-            "leave": leave,
-        },
-    )
+    context = {
+        "user": user,
+        "employee": employee,
+        "availability": compute_availability(employee, now, on_leave=on_leave).value,
+        "day_keys": [WEEKDAY_KEYS[d] for d in sorted(parse_work_days(employee.work_days))],
+        "start": employee.work_start.strftime("%H:%M"),
+        "end": employee.work_end.strftime("%H:%M"),
+        "leave": leave,
+        "view": resolve_view(view),
+    }
+    if context["view"] == CALENDAR_VIEW:
+        context.update(build_calendar(
+            session, year=year, month=month, viewer_id=user.id,
+            base=f"/dashboard/employees/{employee_id}", label="type",
+            only_user_id=employee_id,
+        ))
+    return templates.TemplateResponse(request, "employee_detail.html", context)
 
 
 @router.get("/dashboard/sites/{facility_id}")

@@ -4,7 +4,10 @@
    the choice is always reachable. `request`, `locale`, `supported_locales`
    and `t` come from the i18n context processor (app/templating.py). #}
 <form class="seg-switch" method="post" action="/language" aria-label="{{ t('lang.switch_label') }}">
-  <input type="hidden" name="next" value="{{ request.url.path }}">
+  {# Keep the query string too: pages with state in the URL (the leave
+     calendar's ?view/&year/&month) must survive a language/theme switch.
+     routers/*._safe_next still guards against off-site redirects. #}
+  <input type="hidden" name="next" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
   {% for loc in supported_locales %}
     <button
       type="submit"

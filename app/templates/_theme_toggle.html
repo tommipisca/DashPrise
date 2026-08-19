@@ -3,7 +3,10 @@
    (via CSS), and neither button reads as current. `theme`, `request` and
    `t` come from the context processor (app/templating.py). #}
 <form class="seg-switch" method="post" action="/theme" aria-label="{{ t('theme.switch_label') }}">
-  <input type="hidden" name="next" value="{{ request.url.path }}">
+  {# Keep the query string too: pages with state in the URL (the leave
+     calendar's ?view/&year/&month) must survive a language/theme switch.
+     routers/*._safe_next still guards against off-site redirects. #}
+  <input type="hidden" name="next" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
   <button
     type="submit" name="theme" value="light"
     class="seg-switch__btn{% if theme == 'light' %} is-current{% endif %}"

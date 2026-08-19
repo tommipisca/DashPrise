@@ -1217,3 +1217,156 @@ a.dash-card:hover::after { transform: scaleX(1); }
 }
 .note-form .btn { align-self: flex-start; }
 
+
+/* ---------------------------------------------------------------------------
+   Leave calendar (my_leave.html ?view=calendar + _leave_calendar.html)
+   Built entirely from the semantic tokens above, so it follows light/dark
+   without a theme block of its own. Status is never colour-only: a pending
+   chip carries the translated "Pending" label as well as its dashed border.
+   --------------------------------------------------------------------------- */
+
+/* A section's header row: its heading on the left, the List/Calendar switch on
+   the right. Keeping the switch here (rather than floating between blocks)
+   keeps it attached to the content it actually controls. */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.section-head h2 { margin: 0; }
+
+/* The calendar needs the full column; the list views stay at the narrower
+   .detail-history reading width. */
+.detail-history--wide { max-width: none; }
+
+/* List / Calendar switch — two plain links styled as a segmented control. */
+.view-toggle {
+  display: inline-flex;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+.view-toggle__btn {
+  padding: 0.4rem 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--color-text-muted);
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+.view-toggle__btn:hover { background: var(--color-surface-2); color: var(--color-text); }
+.view-toggle__btn.is-active {
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+
+.cal-head {
+  margin-bottom: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.cal-head h3 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.cal-nav { display: flex; gap: var(--space-1); }
+
+.cal-table {
+  width: 100%;
+  min-width: 640px;          /* below this the .table-wrap scrolls horizontally */
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.cal-table th {
+  padding: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--color-text-muted);
+  border-bottom: 1px solid var(--color-border);
+}
+.cal-day {
+  height: 5.5rem;
+  padding: var(--space-1);
+  vertical-align: top;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+/* Weekend columns sit back a little; the out-of-month padding days more so. */
+.cal-table td:nth-child(6), .cal-table td:nth-child(7) { background: var(--color-surface-2); }
+.cal-table .cal-day--outside { background: var(--color-surface-2); }
+.cal-day--outside .cal-day__num { opacity: 0.45; }
+.cal-day--today { box-shadow: inset 0 0 0 2px var(--color-accent); }
+
+.cal-day__num {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+.cal-day--today .cal-day__num { color: var(--color-accent); font-weight: 700; }
+
+/* Flex, not a plain block: the NAME truncates when the cell is narrow while
+   the "pending" tag always stays visible — status must never be left to the
+   dashed border (colour/shape) alone. */
+.cal-chip {
+  /* Anchors the .visually-hidden span inside the chip: absolutely positioned
+     without a containing block it lands outside the scroll container and
+     widens the whole page on narrow screens. */
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;      /* tag drops to its own line rather than eating the name */
+  align-items: baseline;
+  gap: 0 0.35rem;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  line-height: 1.5;
+  color: var(--color-text);
+  overflow: hidden;
+}
+.cal-chip__who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cal-chip--own {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+.cal-chip--pending { border-style: dashed; }
+.cal-chip__tag {
+  flex: none;
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+.cal-legend__item { display: inline-flex; align-items: center; gap: var(--space-2); }
+.cal-legend .cal-chip { width: 1.75rem; height: 1rem; margin-top: 0; }

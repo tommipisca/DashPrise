@@ -1,0 +1,17 @@
+{#
+  List / Calendar switch, shared by every page that has both views (My leave,
+  Leave management, an employee's detail).
+
+  Set `toggle_base` to the page's own path before including it:
+      {% set toggle_base = "/dashboard/leave" %}
+      {% include "_view_toggle.html" %}
+  Two plain links, so the switch works without JavaScript.
+#}
+<nav class="view-toggle" aria-label="{{ t('leave.view_label') }}">
+  <a class="view-toggle__btn{% if view != 'calendar' %} is-active{% endif %}"
+     href="{{ toggle_base }}"
+     {% if view != 'calendar' %}aria-current="page"{% endif %}>{{ t('leave.view_list') }}</a>
+  <a class="view-toggle__btn{% if view == 'calendar' %} is-active{% endif %}"
+     href="{{ toggle_base }}?view=calendar"
+     {% if view == 'calendar' %}aria-current="page"{% endif %}>{{ t('leave.view_calendar') }}</a>
+</nav>
