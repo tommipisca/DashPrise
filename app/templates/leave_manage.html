@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% set status_class = {'pending': 'log-result--warn', 'approved': 'log-result--ok', 'rejected': 'log-result--fail'} %}
+
+{% block title %}DashPrise — {{ t('leave.manage_title') }}{% endblock %}
+
+{% block content %}
+  <p class="back-link-wrap"><a class="back-link" href="/dashboard">&larr; {{ t('home.back') }}</a></p>
+
+  <section class="hero hero--compact">
+    <h1>{{ t('leave.manage_title') }}</h1>
+    <p>{{ t('leave.manage_intro') }}</p>
+  </section>
+
+  <section class="detail-history">
+    {% if requests %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>{{ t('leave.col_requester') }}</th>
+              <th>{{ t('leave.col_type') }}</th>
+              <th>{{ t('leave.col_dates') }}</th>
+              <th>{{ t('leave.col_reason') }}</th>
+              <th>{{ t('leave.col_status') }}</th>
+              <th>{{ t('leave.col_actions') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in requests %}
+              <tr>
+                <td>{{ r.user_name }}</td>
+                <td>{{ t('leave.type_' + r.leave_type.value) }}</td>
+                <td class="data-table__mono">{{ r.start_date.isoformat() }} → {{ r.end_date.isoformat() }}</td>
+                <td>{{ r.reason or '—' }}</td>
+                <td>
+                  <span class="log-result {{ status_class[r.status.value] }}">{{ t('leave.status_' + r.status.value) }}</span>
+                  {% if r.reviewed_by %}<span class="detail-since">{{ t('leave.reviewed_by') }} {{ r.reviewed_by }}</span>{% endif %}
+                </td>
+                <td>
+                  {% if r.status.value == 'pending' %}
+                    {% if r.user_id == user.id %}
+                      {# Can't review your own request (conflict of interest). #}
+                      <span class="field-hint">{{ t('leave.own_request_note') }}</span>
+                    {% else %}
+                      <div class="action-row">
+                        <form method="post" action="/dashboard/leave/{{ r.id }}/approve" class="inline-form">
+                          <button type="submit" class="btn btn-primary btn-sm">{{ t('leave.approve') }}</button>
+                        </form>
+                        <form method="post" action="/dashboard/leave/{{ r.id }}/reject" class="inline-form">
+                          <button type="submit" class="btn btn-secondary btn-sm">{{ t('leave.reject') }}</button>
+                        </form>
+                      </div>
+                    {% endif %}
+                  {% else %}—{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="module-hint">{{ t('leave.no_requests_manage') }}</p>
+    {% endif %}
+  </section>
+{% endblock %}

@@ -19,10 +19,9 @@
     {% include "_section_cards.html" %}
 
   {% elif user.role.value == "staff" %}
-    <section class="placeholder-panel">
-      <h2>{{ t('dashboard.staff_view_title') }}</h2>
-      <p>{{ t('dashboard.staff_placeholder') }}</p>
-    </section>
+    {# Staff have no operational module yet, but they're employees — so their
+       landing is a card grid too, currently just "My leave". #}
+    {% include "_section_cards.html" %}
 
   {% elif user.role.value == "field_worker" %}
     {# Landing page: navigation cards (their sites + a leave placeholder), same

@@ -23,6 +23,7 @@ from .routers import auth as auth_router
 from .routers import dashboard as dashboard_router
 from .routers import facilities as facilities_router
 from .routers import language as language_router
+from .routers import leave as leave_router
 from .routers import theme as theme_router
 from .simulation import run_simulation_loop
 
@@ -89,6 +90,7 @@ app.mount("/static", StaticFiles(directory="app/static"), name="static")
 app.include_router(auth_router.router)
 app.include_router(dashboard_router.router)
 app.include_router(facilities_router.router)
+app.include_router(leave_router.router)
 app.include_router(language_router.router)
 app.include_router(theme_router.router)
 app.include_router(admin_router.router)

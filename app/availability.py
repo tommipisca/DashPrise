@@ -29,6 +29,7 @@ WEEKDAY_KEYS = [
 class Availability(str, Enum):
     AVAILABLE = "available"    # on shift right now
     OFF_SHIFT = "off_shift"    # outside working hours / non-working day
+    ON_LEAVE = "on_leave"      # approved leave covers today (overrides the schedule)
 
 
 def parse_work_days(value: str) -> set:
@@ -53,13 +54,19 @@ def now_in_company_tz() -> datetime:
     return datetime.now(COMPANY_TZ)
 
 
-def compute_availability(user, now: datetime = None) -> Availability:
-    """A user's current availability from their weekly schedule.
+def compute_availability(user, now: datetime = None, on_leave: bool = False) -> Availability:
+    """A user's current availability.
 
-    AVAILABLE when `now` falls on a working day and within [work_start,
-    work_end] (bounds inclusive); OFF_SHIFT otherwise. `now` defaults to the
-    current company-timezone time; tests pass it explicitly.
+    ON_LEAVE when `on_leave` is set (an approved leave covers today — this is the
+    single hook the leave module plugs into, and it overrides the schedule);
+    otherwise AVAILABLE when `now` falls on a working day and within [work_start,
+    work_end] (bounds inclusive), else OFF_SHIFT. `now` defaults to the current
+    company-timezone time; tests pass it explicitly. The caller decides
+    `on_leave` (e.g. via app/leave.py's approved_user_ids_on), keeping this
+    function a pure decision over its inputs.
     """
+    if on_leave:
+        return Availability.ON_LEAVE
     if now is None:
         now = now_in_company_tz()
     on_workday = now.weekday() in parse_work_days(user.work_days)

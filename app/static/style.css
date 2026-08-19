@@ -82,6 +82,10 @@
 
   --transition-fast: 140ms ease;
   --transition-med: 220ms cubic-bezier(0.22, 0.61, 0.36, 1);
+
+  /* Custom <select> chevron (theme-aware; overridden in the dark blocks). A
+   token so every styled select shares one arrow instead of the OS default. */
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%23596579' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5'/%3E%3C/svg%3E");
 }
 
 /* Dark tokens — shared by "OS dark, not forced light" and "forced dark". */
@@ -110,6 +114,7 @@
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.5);
     --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.6);
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%239aa7c0' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5'/%3E%3C/svg%3E");
   }
 }
 
@@ -137,6 +142,7 @@
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.5);
   --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.6);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%239aa7c0' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5'/%3E%3C/svg%3E");
 }
 
 /* ============================== Reset ================================= */
@@ -448,7 +454,8 @@ main {
   color: var(--color-text-muted);
 }
 .field input,
-.field select {
+.field select,
+.field textarea {
   font: inherit;
   padding: 0.6rem var(--space-3);
   border: 1px solid var(--color-border-strong);
@@ -458,7 +465,20 @@ main {
   width: 100%;
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
-.field input:focus {
+.field textarea { resize: vertical; min-height: 3.2rem; }
+/* Swap the OS dropdown appearance for the themed chevron, so selects match the
+   rest of the form controls instead of using the platform's native widget. */
+.field select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: var(--chevron);
+  background-repeat: no-repeat;
+  background-position: right var(--space-3) center;
+  padding-right: 2.4rem;
+}
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
   outline: none;
   border-color: var(--color-accent);
   box-shadow: 0 0 0 3px var(--color-accent-ring);
@@ -852,6 +872,11 @@ a.dash-card:hover::after { transform: scaleX(1); }
 .data-table__actions .btn { margin-left: var(--space-2); }
 .data-table__actions .inline-form { display: inline; }
 
+/* A row of small inline actions (e.g. Approve / Reject in the leave-management
+   table), side by side with a small gap. */
+.action-row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.action-row .inline-form { margin: 0; }
+
 .role-pill {
   font-family: var(--font-mono);
   font-size: 0.66rem;
@@ -977,6 +1002,78 @@ a.dash-card:hover::after { transform: scaleX(1); }
 }
 .avail--on { color: var(--color-healthy); border-color: var(--color-healthy); }
 .avail--off { color: var(--color-text-muted); border-color: var(--color-border-strong); }
+.avail--leave { color: var(--color-warning); border-color: var(--color-warning); }
+
+/* Employee-status list — clickable "card rows": tabular columns that behave
+   like the Sites cards (an availability rail on the left + a hover slide that
+   leaves a dashed "footprint" behind). The whole row is an <a> to the
+   employee's detail page, so it works without JS and is keyboard-focusable. */
+.emp-cols {
+  display: grid;
+  grid-template-columns: 1.5fr 0.9fr 1.9fr 1fr;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-3);
+}
+.emp-head {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-2);
+}
+.emp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.emp-row-wrap { position: relative; }
+/* The dashed footprint sits under the card and is revealed as it slides right.
+   pointer-events:none so it never intercepts the card's own clicks. */
+.emp-row-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--color-border-strong);
+  pointer-events: none;
+}
+.emp-row {
+  position: relative;
+  text-decoration: none;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+  transition: transform var(--transition-med), box-shadow var(--transition-med),
+    border-color var(--transition-fast);
+}
+.emp-row:hover, .emp-row:focus-visible { box-shadow: var(--shadow-md); }
+.emp-row:focus-visible {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-ring), var(--shadow-md);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .emp-row:hover, .emp-row:focus-visible { transform: translateX(8px); }
+}
+/* Availability rail — green available, grey off-shift, amber on-leave. */
+.emp-row[data-avail="available"] { border-left-color: var(--color-healthy); }
+.emp-row[data-avail="off_shift"] { border-left-color: var(--color-border-strong); }
+.emp-row[data-avail="on_leave"] { border-left-color: var(--color-warning); }
+.emp-row__name { font-weight: 600; }
+.emp-row__sched { font-family: var(--font-mono); font-size: 0.82rem; color: var(--color-text-muted); }
+
+/* Narrow screens: drop the shared column grid to a stacked card. */
+@media (max-width: 640px) {
+  .emp-head { display: none; }
+  .emp-cols { grid-template-columns: 1fr; gap: var(--space-1); }
+  .emp-row { padding: var(--space-3); }
+  .emp-row:hover, .emp-row:focus-visible { transform: none; }
+  .emp-row-wrap::before { display: none; }
+}
 
 /* Work-schedule inputs in the admin user form. */
 .field-row { display: flex; gap: var(--space-3); flex-wrap: wrap; }
@@ -1066,6 +1163,9 @@ a.dash-card:hover::after { transform: scaleX(1); }
 }
 /* An active attention (warning) uses the amber accent instead of alarm red. */
 .detail-panel--warning { border-left-color: var(--color-warning); }
+/* A neutral panel (e.g. the leave-request form) — the accent rail, not alarm
+   red, since it carries no status. */
+.detail-panel--form { border-left-color: var(--color-accent); }
 .detail-meta {
   display: flex;
   flex-wrap: wrap;
@@ -1080,11 +1180,18 @@ a.dash-card:hover::after { transform: scaleX(1); }
   flex: 1;
   min-width: 12rem;
   font: inherit;
-  padding: 0.5rem var(--space-3);
+  padding: 0.5rem 2.4rem 0.5rem var(--space-3);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
+  background: var(--color-surface-2) var(--chevron) no-repeat right var(--space-3) center;
   color: var(--color-text);
+  appearance: none;
+  -webkit-appearance: none;
+}
+.assign-form select:focus-visible {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-ring);
 }
 
 .detail-history {

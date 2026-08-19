@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% set status_class = {'pending': 'log-result--warn', 'approved': 'log-result--ok', 'rejected': 'log-result--fail'} %}
+
+{% block title %}DashPrise — {{ t('leave.my_title') }}{% endblock %}
+
+{% block content %}
+  <p class="back-link-wrap"><a class="back-link" href="/dashboard">&larr; {{ t('home.back') }}</a></p>
+
+  <section class="hero hero--compact">
+    <h1>{{ t('leave.my_title') }}</h1>
+    <p>{{ t('leave.my_intro') }}</p>
+  </section>
+
+  {% if errors %}
+    <div class="alert" role="alert">
+      <ul class="form-errors">
+        {% for e in errors %}<li>{{ t(e) }}</li>{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <section aria-labelledby="new-request-heading" class="detail-panel detail-panel--form">
+    <h2 id="new-request-heading" class="eyebrow">{{ t('leave.new_request') }}</h2>
+    <form method="post" action="/dashboard/leave" class="stack-form">
+      <div class="field">
+        <label for="leave_type">{{ t('leave.type') }}</label>
+        <select id="leave_type" name="leave_type">
+          {% for v in leave_types %}
+            <option value="{{ v }}"{% if v == form.leave_type %} selected{% endif %}>{{ t('leave.type_' + v) }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="start_date">{{ t('leave.start') }}</label>
+          <input type="date" id="start_date" name="start_date" value="{{ form.start_date }}" required>
+        </div>
+        <div class="field">
+          <label for="end_date">{{ t('leave.end') }}</label>
+          <input type="date" id="end_date" name="end_date" value="{{ form.end_date }}" required>
+        </div>
+      </div>
+      <div class="field">
+        <label for="reason">{{ t('leave.reason') }}</label>
+        <textarea id="reason" name="reason" rows="2" placeholder="{{ t('leave.reason_placeholder') }}">{{ form.reason }}</textarea>
+      </div>
+      <button type="submit" class="btn btn-primary">{{ t('leave.submit') }}</button>
+    </form>
+  </section>
+
+  <section aria-labelledby="my-requests-heading" class="detail-history">
+    <h2 id="my-requests-heading">{{ t('leave.my_requests') }}</h2>
+    {% if requests %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>{{ t('leave.col_type') }}</th>
+              <th>{{ t('leave.col_dates') }}</th>
+              <th>{{ t('leave.col_status') }}</th>
+              <th>{{ t('leave.col_reason') }}</th>
+              <th>{{ t('leave.col_actions') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in requests %}
+              <tr>
+                <td>{{ t('leave.type_' + r.leave_type.value) }}</td>
+                <td class="data-table__mono">{{ r.start_date.isoformat() }} → {{ r.end_date.isoformat() }}</td>
+                <td><span class="log-result {{ status_class[r.status.value] }}">{{ t('leave.status_' + r.status.value) }}</span></td>
+                <td>{{ r.reason or '—' }}</td>
+                <td>
+                  {% if r.status.value == 'pending' %}
+                    <form method="post" action="/dashboard/leave/{{ r.id }}/cancel" class="inline-form">
+                      <button type="submit" class="btn btn-secondary btn-sm">{{ t('leave.cancel') }}</button>
+                    </form>
+                  {% else %}—{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="module-hint">{{ t('leave.no_requests') }}</p>
+    {% endif %}
+  </section>
+{% endblock %}

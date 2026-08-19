@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% set status_class = {'pending': 'log-result--warn', 'approved': 'log-result--ok', 'rejected': 'log-result--fail'} %}
+
+{% block title %}DashPrise — {{ employee.full_name }}{% endblock %}
+
+{% block content %}
+  <p class="back-link-wrap"><a class="back-link" href="/dashboard/employees">&larr; {{ t('employees.title') }}</a></p>
+
+  <section class="hero hero--compact">
+    <h1>{{ employee.full_name }}</h1>
+    <p><span class="role-pill">{{ t('role.' + employee.role.value) }}</span></p>
+  </section>
+
+  <p class="detail-meta">
+    <span>{{ t('employees.schedule') }}:
+      <strong>
+        {%- if day_keys %}{% for k in day_keys %}{{ t(k) }}{% if not loop.last %} {% endif %}{% endfor %} · {{ start }}–{{ end }}{% else %}—{% endif -%}
+      </strong>
+    </span>
+    <span>{{ t('employees.availability') }}:
+      {% if availability == 'available' %}<span class="avail avail--on">{{ t('employees.available') }}</span>
+      {% elif availability == 'on_leave' %}<span class="avail avail--leave">{{ t('employees.on_leave') }}</span>
+      {% else %}<span class="avail avail--off">{{ t('employees.off_shift') }}</span>{% endif %}
+    </span>
+  </p>
+
+  <section class="detail-history">
+    <h2>{{ t('employees.leave_heading') }}</h2>
+    {% if leave %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>{{ t('leave.col_type') }}</th>
+              <th>{{ t('leave.col_dates') }}</th>
+              <th>{{ t('leave.col_status') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in leave %}
+              <tr>
+                <td>{{ t('leave.type_' + r.leave_type.value) }}</td>
+                <td class="data-table__mono">{{ r.start_date.isoformat() }} → {{ r.end_date.isoformat() }}</td>
+                <td><span class="log-result {{ status_class[r.status.value] }}">{{ t('leave.status_' + r.status.value) }}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="module-hint">{{ t('employees.no_leave') }}</p>
+    {% endif %}
+  </section>
+{% endblock %}

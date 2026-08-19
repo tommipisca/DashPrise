@@ -9,36 +9,37 @@
 
   <p class="logs-note">{{ t('employees.note') }}</p>
 
-  <div class="table-wrap">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>{{ t('admin.col_name') }}</th>
-          <th>{{ t('admin.col_role') }}</th>
-          <th>{{ t('employees.schedule') }}</th>
-          <th>{{ t('employees.availability') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in rows %}
-          <tr>
-            <td>{{ row.user.full_name }}</td>
-            <td><span class="role-pill">{{ t('role.' + row.user.role.value) }}</span></td>
-            <td class="data-table__mono">
-              {%- if row.day_keys -%}
-                {% for k in row.day_keys %}{{ t(k) }}{% if not loop.last %} {% endif %}{% endfor %} · {{ row.start }}–{{ row.end }}
-              {%- else -%}—{%- endif -%}
-            </td>
-            <td>
-              {% if row.availability == 'available' %}
-                <span class="avail avail--on">{{ t('employees.available') }}</span>
-              {% else %}
-                <span class="avail avail--off">{{ t('employees.off_shift') }}</span>
-              {% endif %}
-            </td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  {# Clickable "card rows": tabular columns with the Sites-card hover, each row
+     an <a> to the employee's detail page (see .emp-* in style.css). #}
+  <div class="emp-cols emp-head" aria-hidden="true">
+    <span>{{ t('admin.col_name') }}</span>
+    <span>{{ t('admin.col_role') }}</span>
+    <span>{{ t('employees.schedule') }}</span>
+    <span>{{ t('employees.availability') }}</span>
   </div>
+  <ul class="emp-list">
+    {% for row in rows %}
+      <li class="emp-row-wrap">
+        <a class="emp-row emp-cols" href="/dashboard/employees/{{ row.user.id }}"
+           data-avail="{{ row.availability }}">
+          <span class="emp-row__name">{{ row.user.full_name }}</span>
+          <span><span class="role-pill">{{ t('role.' + row.user.role.value) }}</span></span>
+          <span class="emp-row__sched">
+            {%- if row.day_keys -%}
+              {% for k in row.day_keys %}{{ t(k) }}{% if not loop.last %} {% endif %}{% endfor %} · {{ row.start }}–{{ row.end }}
+            {%- else -%}—{%- endif -%}
+          </span>
+          <span>
+            {% if row.availability == 'available' %}
+              <span class="avail avail--on">{{ t('employees.available') }}</span>
+            {% elif row.availability == 'on_leave' %}
+              <span class="avail avail--leave">{{ t('employees.on_leave') }}</span>
+            {% else %}
+              <span class="avail avail--off">{{ t('employees.off_shift') }}</span>
+            {% endif %}
+          </span>
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
 {% endblock %}

@@ -22,7 +22,8 @@ from ..availability import (
     parse_work_days,
 )
 from ..database import get_session
-from ..models import Facility, FacilityStatus, Role, User
+from ..leave import approved_user_ids_on
+from ..models import Facility, FacilityStatus, LeaveRequest, LeaveStatus, Role, User
 from ..problems import assign_open_problem, open_problem_for, problems_for
 from ..templating import templates
 from ..ws import facility_payload, manager
@@ -34,44 +35,63 @@ router = APIRouter()
 # that advertise the roadmap (see README). Titles/descriptions are looked up
 # by id in the catalogs (home.card.<id>.title / .desc). Adding a module here
 # is all it takes to surface it on the home page.
+# "My leave" is available to EVERY role (everyone's an employee); HR and admins
+# additionally get "Leave management". Defined once and reused across the
+# per-role card lists below so the hrefs/ids stay in one place.
+_MY_LEAVE_CARD = {"id": "leave", "href": "/dashboard/leave", "available": True}
+_LEAVE_ADMIN_CARD = {"id": "leave_admin", "href": "/dashboard/leave/manage", "available": True}
+
 MANAGER_SECTIONS = [
     {"id": "sites", "href": "/dashboard/sites", "available": True, "alerts": True},
     {"id": "employees", "href": "/dashboard/employees", "available": True},
+    _MY_LEAVE_CARD,
     {"id": "changelog", "href": None, "available": False},
     {"id": "devices", "href": None, "available": False},
 ]
 
-# The admin landing cards. Admin is administration-only (see models.Role):
-# only "users" is built; settings/logs are roadmap placeholders.
+# The admin landing cards. Admin is people/system administration: user
+# management + leave review (admins can approve/reject like HR — see
+# routers/leave.LEAVE_REVIEWERS) + their own leave; settings/logs placeholders.
 ADMIN_SECTIONS = [
     {"id": "users", "href": "/admin/users", "available": True},
+    _LEAVE_ADMIN_CARD,
+    _MY_LEAVE_CARD,
     {"id": "settings", "href": None, "available": False},
     {"id": "logs", "href": "/admin/logs", "available": True},
 ]
 
 # The field worker's landing cards — same card pattern as the manager/admin
 # homes. "my_sites" (their actionable alarms + attention cases) is built and
-# lives on its own page; "leave" (ferie) is a roadmap placeholder. `alerts`
-# lets the "my_sites" card pulse when a site is in unattended alarm.
+# lives on its own page. `alerts` lets it pulse when a site is in unattended
+# alarm.
 FIELD_WORKER_SECTIONS = [
     {"id": "my_sites", "href": "/dashboard/my-sites", "available": True, "alerts": True},
-    {"id": "leave", "href": None, "available": False},
+    _MY_LEAVE_CARD,
 ]
 
-# The HR landing cards. HR is people-data administration only (see models.Role):
-# both sections are roadmap placeholders for now — leave (ferie) is the next
-# module to build, complaints (reclami) is further out.
+# Staff have no operational module (see README) — but they're employees, so
+# they get the "My leave" card too.
+STAFF_SECTIONS = [
+    _MY_LEAVE_CARD,
+]
+
+# The HR landing cards. HR is people-data administration: leave review (built),
+# employee status (shared with managers — HR plans leave against availability),
+# their own leave; complaints (reclami) is still a roadmap placeholder.
 HR_SECTIONS = [
-    {"id": "leave_admin", "href": None, "available": False},
+    _LEAVE_ADMIN_CARD,
+    {"id": "employees", "href": "/dashboard/employees", "available": True},
+    _MY_LEAVE_CARD,
     {"id": "complaints", "href": None, "available": False},
 ]
 
-# Which landing cards each role's /dashboard shows. Roles not listed here get
-# a non-card view instead (staff a placeholder) — see dashboard.html.
+# Which landing cards each role's /dashboard shows. Every role now gets a card
+# grid (see dashboard.html).
 _SECTIONS_BY_ROLE = {
     Role.MANAGER: MANAGER_SECTIONS,
     Role.ADMIN: ADMIN_SECTIONS,
     Role.FIELD_WORKER: FIELD_WORKER_SECTIONS,
+    Role.STAFF: STAFF_SECTIONS,
     Role.HR: HR_SECTIONS,
 }
 
@@ -122,15 +142,18 @@ def my_sites(request: Request, user: User = Depends(require_role(Role.FIELD_WORK
 def employees(
     request: Request,
     session: Session = Depends(get_session),
-    user: User = Depends(require_role(Role.MANAGER)),
+    user: User = Depends(require_role(Role.MANAGER, Role.HR)),
 ):
     # Availability is COMPUTED from each user's work schedule at request time
-    # (see app/availability.py) — nothing is stored. Manager-only.
+    # (see app/availability.py) — nothing is stored. Managers and HR (who plan
+    # leave against availability). Approved leave covering today overrides the
+    # schedule (shows "On leave").
     now = now_in_company_tz()
+    on_leave_ids = approved_user_ids_on(now.date(), session.exec(select(LeaveRequest)).all())
     rows = [
         {
             "user": u,
-            "availability": compute_availability(u, now).value,
+            "availability": compute_availability(u, now, on_leave=u.id in on_leave_ids).value,
             "day_keys": [WEEKDAY_KEYS[d] for d in sorted(parse_work_days(u.work_days))],
             "start": u.work_start.strftime("%H:%M"),
             "end": u.work_end.strftime("%H:%M"),
@@ -138,6 +161,44 @@ def employees(
         for u in session.exec(select(User).order_by(User.full_name)).all()
     ]
     return templates.TemplateResponse(request, "employees.html", {"user": user, "rows": rows})
+
+
+@router.get("/dashboard/employees/{employee_id}")
+def employee_detail(
+    employee_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+    user: User = Depends(require_role(Role.MANAGER, Role.HR)),
+):
+    # A single employee's profile: schedule, current availability, and a
+    # simplified read-only view of their leave (approved + pending, newest
+    # first — rejected requests are left out). Managers and HR only.
+    employee = session.get(User, employee_id)
+    if employee is None:
+        raise HTTPException(status_code=404, detail="Employee not found.")
+    now = now_in_company_tz()
+    all_leave = session.exec(
+        select(LeaveRequest).where(LeaveRequest.user_id == employee_id)
+    ).all()
+    on_leave = employee_id in approved_user_ids_on(now.date(), all_leave)
+    leave = sorted(
+        (r for r in all_leave if r.status != LeaveStatus.REJECTED),
+        key=lambda r: (r.start_date, r.id or 0),
+        reverse=True,
+    )
+    return templates.TemplateResponse(
+        request,
+        "employee_detail.html",
+        {
+            "user": user,
+            "employee": employee,
+            "availability": compute_availability(employee, now, on_leave=on_leave).value,
+            "day_keys": [WEEKDAY_KEYS[d] for d in sorted(parse_work_days(employee.work_days))],
+            "start": employee.work_start.strftime("%H:%M"),
+            "end": employee.work_end.strftime("%H:%M"),
+            "leave": leave,
+        },
+    )
 
 
 @router.get("/dashboard/sites/{facility_id}")

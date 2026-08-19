@@ -17,7 +17,7 @@ authoritative monitoring/alarm systems, but must never be positioned as
 or relied on as the certified safety system itself.
 """
 
-from datetime import datetime, time, timezone
+from datetime import date, datetime, time, timezone
 from enum import Enum
 from typing import Optional
 
@@ -171,3 +171,52 @@ class Problem(SQLModel, table=True):
     severity: str = Field(default="alarm", index=True)  # "warning" | "alarm"
     escalated: bool = Field(default=False)  # a warning that became an alarm
     note: Optional[str] = Field(default=None)  # free-text description of the episode
+
+
+class LeaveType(str, Enum):
+    """The kind of absence a leave request is for."""
+
+    VACATION = "vacation"   # ferie
+    SICK = "sick"           # malattia
+    PERSONAL = "personal"   # permesso
+
+
+class LeaveStatus(str, Enum):
+    """Where a leave request is in its review lifecycle."""
+
+    PENDING = "pending"     # awaiting HR/admin review
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
+class LeaveRequest(SQLModel, table=True):
+    """One employee's request for time off, reviewed by HR or an admin.
+
+    Any role can file one (everyone's an employee); HR and admins approve or
+    reject them — but never their *own* (conflict of interest; see app/leave.py's
+    can_review). An APPROVED request covering the current date makes the person
+    unavailable in the employee-status view (see app/availability.py).
+
+    `user_id` is a soft reference (not an FK) and `user_name` is a snapshot, so
+    the record survives the user being deleted — same pattern as Problem /
+    AccessEvent. `LeaveRequest` is a brand-new table, so create_all makes it;
+    no column migration needed.
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+
+    user_id: int = Field(index=True)   # requester; soft ref (also used for availability)
+    user_name: str                     # snapshot of the requester's name
+
+    leave_type: LeaveType = Field(default=LeaveType.VACATION)
+    start_date: date
+    end_date: date
+    reason: Optional[str] = Field(default=None)
+
+    status: LeaveStatus = Field(default=LeaveStatus.PENDING, index=True)
+    reviewed_by: Optional[str] = Field(default=None)   # HR/admin name snapshot
+    reviewed_at: Optional[datetime] = Field(default=None)
+
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc), index=True
+    )
