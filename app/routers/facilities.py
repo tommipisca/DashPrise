@@ -12,6 +12,7 @@ from sqlmodel import Session, select
 
 from ..auth import SESSION_USER_KEY, require_role
 from ..database import get_session
+from ..geo import project
 from ..models import Facility, FacilityStatus, Role, User
 from ..problems import assign_open_problem, close_open_problem, open_problem_for
 from ..ws import facility_payload, manager
@@ -32,12 +33,31 @@ def _serialize(facility: Facility) -> dict:
     NOT the same shape as a WebSocket broadcast (see ws.py's
     facility_payload(), keyed by "facility_id") — the two are read by
     different code on the front-end, on purpose; don't merge them."""
+    # The map position is computed HERE, on the server, and shipped ready to
+    # draw. app.js deliberately does not re-implement the projection: the
+    # constants in geo.py were calibrated against one specific SVG, and a
+    # second copy of them in another language is exactly the kind of
+    # duplication that drifts silently (see ws.py's facility_payload
+    # docstring for the last time that happened in this project).
+    #
+    # A site whose registry has no coordinates yet gets nulls rather than a
+    # guess — the front end lists it and simply doesn't plot it.
+    map_x = map_y = None
+    if facility.latitude is not None and facility.longitude is not None:
+        map_x, map_y = project(facility.latitude, facility.longitude)
+
     return {
         "id": facility.id,
         "name": facility.name,
         "region": facility.region,
         "status": facility.status.value,
         "acknowledged_by": facility.acknowledged_by,
+        # Registry fields the map needs for a marker's accessible name. The
+        # rest of the registry is only shown on the detail page, which is
+        # server-rendered, so it never travels through this endpoint.
+        "municipality": facility.municipality,
+        "map_x": map_x,
+        "map_y": map_y,
     }
 
 

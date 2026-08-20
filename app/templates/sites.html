@@ -19,11 +19,23 @@
      app.js; see _italy_map.html and app.js. #}
   <div id="facility-module" class="facility-module" data-role="manager">
     <section aria-labelledby="region-map-heading">
-      <h2 id="region-map-heading">{{ t('dashboard.sites_by_region') }}</h2>
+      <div class="section-head">
+        <h2 id="region-map-heading">{{ t('dashboard.sites_by_region') }}</h2>
+        {# Only meaningful once the map is zoomed into a region, so app.js
+           unhides it then. A real <button>, not an SVG stand-in, so it gets
+           keyboard activation and focus handling for free. Escape does the
+           same thing from anywhere on the page. #}
+        <button type="button" class="btn btn-secondary btn-sm map-reset" hidden>
+          &larr; {{ t('map.back_to_italy') }}
+        </button>
+      </div>
       <p class="module-hint">{{ t('dashboard.map_hint') }}</p>
       <div class="region-map" role="group" aria-label="{{ t('dashboard.sites_by_region') }}">
         {% include "_italy_map.html" %}
       </div>
+      {# The zoom is a purely visual change, so it needs to be narrated for
+         anyone who can't see it happen. #}
+      <p class="map-status visually-hidden" role="status" aria-live="polite"></p>
       <p class="map-credit">
         {{ t('dashboard.map_credit_prefix') }}
         <a href="https://mapsvg.com/maps/italy">MapSVG</a>,

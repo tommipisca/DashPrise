@@ -97,8 +97,42 @@ class FacilityStatus(str, Enum):
     ALARM_ACKNOWLEDGED = "alarm_acknowledged"
 
 
+class PlantType(str, Enum):
+    """What kind of plant a site is.
+
+    A closed set rather than free text: it drives a translated label in the
+    UI, and the whole point of the field is that a manager can tell two sites
+    apart at a glance. Add a value here and the matching `plant.*` key to BOTH
+    translation catalogs.
+    """
+
+    GAS_TURBINE = "gas_turbine"
+    COMBINED_CYCLE = "combined_cycle"
+    COGENERATION = "cogeneration"
+    GEOTHERMAL = "geothermal"
+    HYDROELECTRIC = "hydroelectric"
+
+
 class Facility(SQLModel, table=True):
-    """A single (simulated) company site."""
+    """A single (simulated) company site.
+
+    Two kinds of field live here and they have different owners:
+
+      * the **status** fields below (status, acknowledged_by, human_held) are
+        operational. They are written by app/simulation.py — standing in for
+        the company's real status API — and by the humans acting on alarms.
+      * the **registry** fields (address through notes) are business data:
+        which contract we took on, for which client, where it physically is.
+        No monitoring API produces those, so they are entered by a manager
+        (today, by scripts/seed_facilities.py — the management form is the
+        next increment). See docs/superpowers/specs/2026-08-20-site-registry-
+        and-geographic-map-design.md for why that ownership sits with the
+        manager rather than the admin.
+
+    Every registry field is optional, so a site can exist before anyone has
+    filled its details in, and so an existing database upgrades cleanly. The
+    map simply skips a site with no coordinates rather than guessing one.
+    """
 
     id: Optional[int] = Field(default=None, primary_key=True)
 
@@ -106,6 +140,33 @@ class Facility(SQLModel, table=True):
     region: str = Field(index=True)
 
     status: FacilityStatus = Field(default=FacilityStatus.HEALTHY)
+
+    # --- registry: where it is ---
+    address: Optional[str] = Field(default=None)
+    municipality: Optional[str] = Field(default=None)
+    province: Optional[str] = Field(default=None)
+    # WGS84 degrees. Projected onto the map by app/geo.py; a site missing
+    # either value is listed but not plotted. Deliberately nullable rather
+    # than defaulting to 0.0, which is a real place off the coast of Africa
+    # and would put a marker on a map that claims to be Italy.
+    latitude: Optional[float] = Field(default=None)
+    longitude: Optional[float] = Field(default=None)
+
+    # --- registry: what it is ---
+    plant_type: Optional[PlantType] = Field(default=None)
+    capacity_mw: Optional[float] = Field(default=None)
+    commissioned_on: Optional[date] = Field(default=None)
+    client: Optional[str] = Field(default=None)
+
+    # --- registry: who to call ---
+    contact_name: Optional[str] = Field(default=None)
+    contact_phone: Optional[str] = Field(default=None)
+
+    # Free-text operational notes about the site itself (access, permits,
+    # local quirks) — NOT about a specific episode. An episode's description
+    # is Problem.note; keeping them apart means resolving an alarm never
+    # touches what is true about the site permanently.
+    notes: Optional[str] = Field(default=None)
 
     # Set when an alarm is taken in charge: either a field worker
     # acknowledging via POST /facilities/{id}/acknowledge, or the

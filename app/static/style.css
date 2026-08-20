@@ -654,7 +654,9 @@ a.dash-card:hover::after { transform: scaleX(1); }
 /* Manager sites page: map and list side by side, stacking when tight. */
 .facility-module[data-role="manager"] {
   display: grid;
-  grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr);
+  /* The map column got wider when it stopped being a decorative overview
+     and started carrying per-site markers you actually have to read. */
+  grid-template-columns: minmax(18rem, 28rem) minmax(0, 1fr);
   align-items: start;
 }
 @media (max-width: 48rem) {
@@ -670,8 +672,18 @@ a.dash-card:hover::after { transform: scaleX(1); }
 .region-map {
   /* Padding gives a selected/focused edge region's border room to render
      without being clipped against the container edge; paired with
-     overflow:visible on the SVG below. */
-  max-width: 24rem;
+     overflow:visible on the SVG below.
+
+     The clipping happens HERE, at the panel, rather than on the SVG: the SVG
+     must keep overflow:visible so that border can paint into the padding,
+     but once the map can zoom, everything outside the viewBox is the rest of
+     Italy drawn several times life size. Unclipped it spilled across the
+     page and swallowed the pointer events of the controls around the map —
+     the "back to all of Italy" button was unclickable. Found by the browser
+     smoke test; it is invisible in a screenshot because the overspill is
+     mostly off-page. */
+  overflow: hidden;
+  max-width: 28rem;
   padding: var(--space-3);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -685,10 +697,18 @@ a.dash-card:hover::after { transform: scaleX(1); }
   /* Let a highlighted edge region's thicker border paint outside the viewBox
      instead of being clipped by the SVG's default overflow:hidden. */
   overflow: visible;
-  /* Uniform hairline between regions so the country reads as one shape. */
+  /* Uniform hairline between regions so the country reads as one shape.
+
+     --map-zoom-scale is the current viewBox width as a fraction of the full
+     map's (set by app.js on every zoom frame, 1 when looking at all of
+     Italy). Multiplying by it keeps every stroke the same THICKNESS ON
+     SCREEN at any zoom: user units shrink as you zoom in, so a fixed
+     stroke-width would otherwise fatten by the zoom factor and swallow a
+     small region whole. */
   stroke: var(--map-stroke);
-  stroke-width: 1.4;
+  stroke-width: calc(1.4 * var(--map-zoom-scale, 1));
   stroke-linejoin: round;
+  transition: none; /* the viewBox is animated frame by frame in JS instead */
 }
 
 /* The 14 untracked regions: present only so the map reads as Italy. */
@@ -697,7 +717,12 @@ a.dash-card:hover::after { transform: scaleX(1); }
 /* The 6 tracked regions: coloured by worst status, clickable, focusable. */
 .region-shape[data-region] {
   cursor: pointer;
-  transition: filter var(--transition-fast);
+  /* `fill` is in here because zooming in mutes the region colours (see the
+     zoomed block below) and the change should read as part of the same
+     movement rather than snapping. Both properties must live in ONE
+     declaration: a separate `transition: fill` rule on `.region-shape` would
+     lose to this more specific one and silently do nothing. */
+  transition: filter var(--transition-fast), fill 320ms ease;
 }
 .region-shape[data-region]:hover {
   filter: brightness(1.08) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
@@ -713,15 +738,124 @@ a.dash-card:hover::after { transform: scaleX(1); }
 .region-shape.status-warning { fill: var(--color-warning); }
 .region-shape.status-alarm { fill: var(--color-alarm); }
 
+/* --- Zoomed in on one region: the regions stop carrying the status ---
+   At country level a region's fill IS the information: worst status among its
+   sites. Once you're inside a region that job passes to the markers, which
+   report each site individually — so keeping both coloured would say the same
+   thing twice in two different granularities, and worse, put an amber marker
+   on an amber region where it can't be seen. Muting the fills also stops the
+   neighbouring regions (drawn several times life size at this zoom) from
+   dominating the frame, and leaves the selected region reading as the stage
+   the sites stand on. The list beside the map still spells out every status
+   in words, so nothing is lost. */
+.italy-map--zoomed .region-shape[data-region] { fill: var(--map-inert); }
+.italy-map--zoomed .region-shape[data-region].is-active {
+  fill: color-mix(in srgb, var(--map-inert) 45%, var(--color-surface));
+}
+@media (prefers-reduced-motion: reduce) {
+  .region-shape[data-region] { transition: none; }
+}
+
 /* Overlay copies of a highlighted region's outline, stroked in the
    high-contrast selection colour, kept last in the SVG so they paint on top
    of every region (SVG has no z-index). Non-interactive. */
 .region-highlight {
   fill: none;
   stroke: var(--map-selection);
-  stroke-width: 2.5;
+  stroke-width: calc(2.5 * var(--map-zoom-scale, 1));
   stroke-linejoin: round;
   pointer-events: none;
+}
+
+/* --- Site markers: one dot per site, at its real geographic position ---
+   Positions are projected server-side (app/geo.py) and arrive as map_x/map_y;
+   app.js draws them into a layer appended after the highlight overlays, so
+   they paint on top of everything (SVG has no z-index). Markers are only
+   rendered for the region currently zoomed into. */
+.site-markers {
+  pointer-events: none;
+  /* `stroke` is an INHERITED property, and .italy-map sets one to draw the
+     hairline between regions — so every circle added in here silently picked
+     up a region border of its own. On the invisible, deliberately oversized
+     hit circle that painted a big ring enclosing the whole marker, in the
+     colour of the map's borders (dark in the dark theme). It looked like a
+     designed element and was pure leakage. Blocked once, here, so nothing
+     under this layer inherits it; the dot and the halo set their own stroke
+     explicitly and are unaffected. */
+  stroke: none;
+}
+
+.site-marker {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.site-marker:focus { outline: none; }
+
+/* Radii are written by app.js in user units recomputed from a target size in
+   screen pixels, so a dot looks identical at every zoom level. Stroke widths
+   follow the same rule as the region borders above. */
+.site-marker__dot {
+  /* A high-contrast ring, so the dot never merges into the terrain under it.
+     NB: it must be set explicitly rather than left to inherit — see the
+     .site-markers rule above for what inheriting the map's stroke did. */
+  stroke: var(--map-selection);
+  stroke-width: calc(1.6 * var(--map-zoom-scale, 1));
+  paint-order: stroke;
+}
+.site-marker.status-healthy .site-marker__dot { fill: var(--color-healthy); }
+.site-marker.status-warning .site-marker__dot { fill: var(--color-warning); }
+.site-marker.status-alarm .site-marker__dot { fill: var(--color-alarm); }
+
+.site-marker__halo {
+  fill: var(--color-alarm);
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Invisible, generous hit area — a 10px dot is an unkind target, especially
+   on a touch screen. `transparent` rather than `fill: none`, which would not
+   receive pointer events at all. */
+.site-marker__hit { fill: transparent; }
+
+.site-marker:hover .site-marker__dot { stroke-width: calc(2.4 * var(--map-zoom-scale, 1)); }
+.site-marker:focus-visible .site-marker__dot {
+  stroke: var(--color-accent);
+  stroke-width: calc(3 * var(--map-zoom-scale, 1));
+}
+
+/* An unattended alarm pulses, exactly like the status dots and the landing
+   card do — same signal, same meaning, motion-safe only. The status word is
+   in the marker's accessible name regardless, so nothing here is the only
+   way to learn the state. box-shadow (used by dp-pulse) does nothing on SVG,
+   hence a scaling halo instead. */
+@media (prefers-reduced-motion: no-preference) {
+  .site-marker.status-alarm .site-marker__halo {
+    animation: dp-marker-pulse 1.6s ease-out infinite;
+  }
+}
+@keyframes dp-marker-pulse {
+  /* Two things matter here and they interact.
+
+     Opacity starts near-opaque because the halo is --color-alarm drawn over
+     the muted terrain of a zoomed-in region: at a low opacity that mix washes
+     out to a dull grey instead of reading as red.
+
+     But opacity alone was not enough. The halo used to start at scale(0.45),
+     i.e. 9px across against a 12px dot — completely hidden underneath it at
+     exactly the moment it was brightest. It only emerged around 400ms, by
+     which point the fade had already taken it to 0.56, and it was only
+     clearly clear of the dot at 0.28. So the START scale is now large enough
+     to sit outside the dot from the first frame, and the end scale is pushed
+     further out to keep the same sense of travel.
+
+     scale(1) rather than something smaller because the halo and the dot are
+     the SAME colour: an intermediate value left only a pixel or two of
+     corona, which merged into the dot instead of reading as a ring around it.
+     What separates them at scale(1) is the dot's own dark contour. */
+  0% { transform: scale(1); opacity: 0.9; }
+  100% { transform: scale(1.9); opacity: 0; }
 }
 
 .map-credit {
@@ -824,14 +958,10 @@ a.dash-card:hover::after { transform: scaleX(1); }
    to the alarm list above it. */
 .field-attention { margin-top: var(--space-6); }
 
-/* ============================ Admin: section head ============================ */
-.section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
+/* NB: .section-head used to be declared twice — here and again further down,
+   where the List/Calendar switch defined it. Every property of this copy was
+   overridden by that later one, so it was dead code and has been removed
+   rather than left to look like two competing rules. */
 
 /* ============================ Admin: data table ============================ */
 .table-wrap {
@@ -1171,6 +1301,53 @@ a.dash-card:hover::after { transform: scaleX(1); }
    pattern was born on the site-detail "active problem" panel; on a panel that
    just states how to connect to a printer, red reads as an error. */
 .detail-panel--plain { border-left-color: var(--color-border-strong); }
+
+/* --- Site registry (facility_detail.html) ---
+   Two panels side by side where there's room, stacking on narrow screens. */
+.registry-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+  gap: var(--space-4);
+  max-width: 60rem;
+  margin-bottom: var(--space-5);
+}
+.registry-grid .detail-panel {
+  max-width: none;
+  margin-bottom: 0;
+}
+
+/* Label/value pairs. The auto column keeps labels tight against their values
+   instead of stranding them across a half-empty panel. */
+.registry {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+}
+.registry dt {
+  /* Same "instrument readout" treatment the rest of the data labels get. */
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  align-self: baseline;
+}
+.registry dd {
+  margin: 0;
+  font-size: 0.92rem;
+}
+/* Coordinates, capacity and dates line up better as monospace figures. */
+.registry__mono { font-family: var(--font-mono); }
+
+.registry-notes { max-width: 60rem; }
+.registry-notes__text { margin: 0; font-size: 0.92rem; }
+
+@media (max-width: 32rem) {
+  /* Two columns get cramped once labels start wrapping; stack them. */
+  .registry { grid-template-columns: 1fr; gap: 0 0; }
+  .registry dd { margin-bottom: var(--space-2); }
+}
 
 /* An active attention (warning) uses the amber accent instead of alarm red. */
 .detail-panel--warning { border-left-color: var(--color-warning); }

@@ -127,6 +127,92 @@
     <p class="module-hint">{{ t('detail.no_active_problem') }}</p>
   {% endif %}
 
+  {# --- The site registry ---------------------------------------------------
+     Business data about the site itself (where it is, what it is, who to
+     call), as opposed to the operational status above it. Filled in by a
+     manager — today via scripts/seed_facilities.py; the management form is
+     the next increment.
+
+     --plain because the default .detail-panel rail is alarm red: correct on
+     the "active problem" panel it was born on, wrong on a panel that just
+     describes an address. Every field is optional in the model, so each one
+     falls back to a "not recorded" label rather than rendering blank. #}
+  {% set plant_keys = {
+    'gas_turbine': 'plant.gas_turbine',
+    'combined_cycle': 'plant.combined_cycle',
+    'cogeneration': 'plant.cogeneration',
+    'geothermal': 'plant.geothermal',
+    'hydroelectric': 'plant.hydroelectric'} %}
+  <div class="registry-grid">
+    <section class="detail-panel detail-panel--plain" aria-labelledby="site-where-heading">
+      <h2 class="eyebrow" id="site-where-heading">{{ t('detail.where_heading') }}</h2>
+      <dl class="registry">
+        <dt>{{ t('site.address') }}</dt>
+        <dd>{{ facility.address or t('site.unknown') }}</dd>
+        <dt>{{ t('site.municipality') }}</dt>
+        <dd>{{ facility.municipality or t('site.unknown') }}</dd>
+        <dt>{{ t('site.province') }}</dt>
+        <dd>{{ facility.province or t('site.unknown') }}</dd>
+        <dt>{{ t('site.coordinates') }}</dt>
+        <dd class="registry__mono">
+          {%- if facility.latitude is not none and facility.longitude is not none -%}
+            {{ '%.4f'|format(facility.latitude) }}, {{ '%.4f'|format(facility.longitude) }}
+          {%- else -%}
+            {{ t('site.unknown') }}
+          {%- endif -%}
+        </dd>
+      </dl>
+    </section>
+
+    <section class="detail-panel detail-panel--plain" aria-labelledby="site-plant-heading">
+      <h2 class="eyebrow" id="site-plant-heading">{{ t('detail.plant_heading') }}</h2>
+      <dl class="registry">
+        <dt>{{ t('site.plant_type') }}</dt>
+        <dd>
+          {%- if facility.plant_type -%}
+            {{ t(plant_keys[facility.plant_type.value]) }}
+          {%- else -%}
+            {{ t('site.unknown') }}
+          {%- endif -%}
+        </dd>
+        <dt>{{ t('site.capacity') }}</dt>
+        <dd class="registry__mono">
+          {%- if facility.capacity_mw is not none -%}
+            {{ '%g'|format(facility.capacity_mw) }} MW
+          {%- else -%}
+            {{ t('site.unknown') }}
+          {%- endif -%}
+        </dd>
+        <dt>{{ t('site.commissioned') }}</dt>
+        <dd class="registry__mono">
+          {{ facility.commissioned_on.strftime('%Y-%m-%d') if facility.commissioned_on else t('site.unknown') }}
+        </dd>
+        <dt>{{ t('site.client') }}</dt>
+        <dd>{{ facility.client or t('site.unknown') }}</dd>
+        <dt>{{ t('site.contact') }}</dt>
+        <dd>
+          {%- if facility.contact_name -%}
+            {{ facility.contact_name }}
+            {%- if facility.contact_phone %} &middot; <span class="registry__mono">{{ facility.contact_phone }}</span>{% endif -%}
+          {%- else -%}
+            {{ t('site.unknown') }}
+          {%- endif -%}
+        </dd>
+      </dl>
+    </section>
+  </div>
+
+  {% if facility.notes %}
+    {# Notes about the SITE (access, permits, local quirks) — not about an
+       episode. An episode's description is Problem.note, shown in the log
+       tables below, so resolving an alarm never touches what stays true
+       about the site. #}
+    <section class="detail-panel detail-panel--plain registry-notes" aria-labelledby="site-notes-heading">
+      <h2 class="eyebrow" id="site-notes-heading">{{ t('site.notes') }}</h2>
+      <p class="registry-notes__text">{{ facility.notes }}</p>
+    </section>
+  {% endif %}
+
   <section aria-labelledby="problem-history-heading" class="detail-history">
     <h2 id="problem-history-heading">{{ t('detail.history') }}</h2>
     {% if problems %}

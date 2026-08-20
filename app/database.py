@@ -44,6 +44,21 @@ _SQLITE_COLUMN_MIGRATIONS = {
     },
     "facility": {
         "human_held": "INTEGER NOT NULL DEFAULT 0",
+        # Site registry (added 2026-08-20). All nullable: an existing database
+        # has no idea where its sites are, and a site with no coordinates is
+        # simply not plotted on the map rather than being plotted wrongly.
+        "address": "TEXT",
+        "municipality": "TEXT",
+        "province": "TEXT",
+        "latitude": "REAL",
+        "longitude": "REAL",
+        "plant_type": "TEXT",
+        "capacity_mw": "REAL",
+        "commissioned_on": "DATE",
+        "client": "TEXT",
+        "contact_name": "TEXT",
+        "contact_phone": "TEXT",
+        "notes": "TEXT",
     },
 }
 

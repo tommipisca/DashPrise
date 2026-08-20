@@ -72,8 +72,41 @@ function t(key, params = {}) {
   );
 }
 
+// --- Map zoom + site markers ------------------------------------------------
+//
+// Clicking a region zooms the map to it and plots its sites at their real
+// geographic positions. The positions arrive from the server as map_x/map_y,
+// already projected (app/geo.py): the projection constants were calibrated
+// against this specific SVG, and keeping a second copy of them here in
+// JavaScript would be a silent-drift hazard for no benefit.
+
+// The SVG's own viewBox, i.e. "all of Italy". Must match _italy_map.html.
+const MAP_BASE_VIEWBOX = { x: 0, y: 0, width: 610, height: 793 };
+
+// Breathing room around a zoomed region, as a fraction of its bounding box,
+// so its border isn't flush against the edge of the frame.
+const ZOOM_PADDING_RATIO = 0.16;
+const ZOOM_DURATION_MS = 420;
+
+// Marker sizes in *screen* pixels. They're converted to user units against
+// the current zoom every time the viewBox changes, so a dot stays the same
+// size on screen however far in the map is zoomed — the alternative (fixed
+// user units) makes markers balloon as you zoom in.
+const MARKER_DOT_PX = 6;
+const MARKER_HALO_PX = 10;
+const MARKER_HIT_PX = 13; // invisible, generous click/tap target
+
 let facilities = [];
 let activeRegionFilter = null;
+// The region the map is currently zoomed into, or null for all of Italy.
+// Kept separate from activeRegionFilter even though they move together
+// today: one is "what the list is filtered to", the other is "what the
+// camera is looking at", and only the second one has markers hanging off it.
+let zoomedRegion = null;
+let mapSvg = null;
+let markerLayer = null;
+let currentViewBox = { ...MAP_BASE_VIEWBOX };
+let zoomFrame = null;
 // The region the keyboard focus is currently on, if any. Tracked (like
 // activeRegionFilter) so raiseHighlightedRegions() can keep a focused or
 // selected region's black border painted on top of its neighbours.
@@ -118,6 +151,7 @@ async function initFacilityModule() {
     const svg = map.querySelector(".italy-map");
     if (svg) {
       setupHighlightOverlays(svg);
+      setupMarkerLayer(svg);
     }
     // The map's regions are SVG <path> elements (role="button" +
     // tabindex="0" in _italy_map.html — SVG can't contain a real
@@ -131,7 +165,26 @@ async function initFacilityModule() {
     // on the map covers every region path.
     map.addEventListener("focusin", handleRegionMapFocusChange);
     map.addEventListener("focusout", handleRegionMapFocusChange);
+    // Markers are SVG <g> elements standing in for buttons, exactly like the
+    // region paths, so they need the same hand-wired Enter/Space handling.
+    map.addEventListener("click", handleSiteMarkerClick);
+    map.addEventListener("keydown", handleSiteMarkerKeydown);
   }
+
+  const resetButton = document.querySelector(".map-reset");
+  if (resetButton) {
+    resetButton.addEventListener("click", () => resetMapZoom({ refocus: true }));
+  }
+  // Escape is the conventional "get me back out" for a zoomed view, and it
+  // works wherever focus happens to be on the page.
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && zoomedRegion) {
+      resetMapZoom({ refocus: true });
+    }
+  });
+  // A resize changes how many screen pixels one user unit is worth, so the
+  // markers have to be re-measured or they drift off their intended size.
+  window.addEventListener("resize", scaleMarkers);
 }
 
 // The selection/focus highlight is drawn as two dedicated overlay <path>
@@ -181,6 +234,261 @@ function setOverlayRegion(overlay, region) {
   const source = document.querySelector(`[data-region="${region}"]`);
   if (source) {
     overlay.setAttribute("d", source.getAttribute("d"));
+  }
+}
+
+// The marker layer is appended AFTER the highlight overlays, so markers paint
+// on top of everything including a selected region's border — SVG has no
+// z-index, so document order is the only lever (same reason the overlays
+// themselves are appended last; see above).
+function setupMarkerLayer(svg) {
+  mapSvg = svg;
+  markerLayer = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  markerLayer.setAttribute("class", "site-markers");
+  svg.appendChild(markerLayer);
+}
+
+function prefersReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+// Grow a box to the map's own aspect ratio, keeping it centred.
+//
+// Without this the SVG would take its rendered height from whatever viewBox
+// we set (the CSS is width:100%, height:auto, so the intrinsic ratio IS the
+// viewBox), and the map panel would visibly change shape on every zoom —
+// short and wide for Emilia-Romagna, tall and narrow for Lazio. Fixing the
+// ratio keeps the panel exactly the same size whatever we're looking at.
+function fitToMapAspect(box) {
+  const aspect = MAP_BASE_VIEWBOX.width / MAP_BASE_VIEWBOX.height;
+  let { x, y, width, height } = box;
+  if (width / height > aspect) {
+    const target = width / aspect;
+    y -= (target - height) / 2;
+    height = target;
+  } else {
+    const target = height * aspect;
+    x -= (target - width) / 2;
+    width = target;
+  }
+  return { x, y, width, height };
+}
+
+function zoomMapToRegion(region) {
+  const shape = region && document.querySelector(`[data-region="${region}"]`);
+  if (!shape || !mapSvg) {
+    return;
+  }
+  zoomedRegion = region;
+
+  const box = shape.getBBox();
+  const padX = box.width * ZOOM_PADDING_RATIO;
+  const padY = box.height * ZOOM_PADDING_RATIO;
+  animateViewBox(
+    fitToMapAspect({
+      x: box.x - padX,
+      y: box.y - padY,
+      width: box.width + padX * 2,
+      height: box.height + padY * 2,
+    })
+  );
+
+  renderSiteMarkers();
+  updateMapControls();
+  announceMapState(t("map.zoomed_to", { region }));
+}
+
+// Going back to all of Italy clears the region SELECTION too, not just the
+// camera. Leaving the filter on while zooming out left the page contradicting
+// itself: the map showed the whole country, the list below still showed one
+// region's two sites, and that region kept its selected border and
+// aria-pressed="true". Same class of bug as the leave module's List/Calendar
+// switch, where two views on one page disagreed about what they were showing.
+function resetMapZoom({ refocus = false } = {}) {
+  const wasZoomed = zoomedRegion;
+  zoomedRegion = null;
+  clearRegionSelection();
+  animateViewBox({ ...MAP_BASE_VIEWBOX });
+  renderSiteMarkers();
+  updateMapControls();
+
+  if (wasZoomed) {
+    announceMapState(t("map.back_to_italy"));
+    // Leaving focus on a button that just hid itself strands a keyboard
+    // user at the top of the document, so hand focus back to the region
+    // they were looking at.
+    if (refocus) {
+      const shape = document.querySelector(`[data-region="${wasZoomed}"]`);
+      if (shape) {
+        shape.focus();
+      }
+    }
+  }
+}
+
+function animateViewBox(target) {
+  if (!mapSvg) {
+    return;
+  }
+  if (zoomFrame !== null) {
+    cancelAnimationFrame(zoomFrame);
+    zoomFrame = null;
+  }
+  if (prefersReducedMotion()) {
+    applyViewBox(target);
+    return;
+  }
+
+  const from = { ...currentViewBox };
+  const start = performance.now();
+  const step = (now) => {
+    const progress = Math.min(1, (now - start) / ZOOM_DURATION_MS);
+    // Ease-out cubic: quick to leave, gentle to arrive — a linear zoom reads
+    // as mechanical because the apparent speed grows as the scale shrinks.
+    const eased = 1 - Math.pow(1 - progress, 3);
+    applyViewBox({
+      x: from.x + (target.x - from.x) * eased,
+      y: from.y + (target.y - from.y) * eased,
+      width: from.width + (target.width - from.width) * eased,
+      height: from.height + (target.height - from.height) * eased,
+    });
+    zoomFrame = progress < 1 ? requestAnimationFrame(step) : null;
+  };
+  zoomFrame = requestAnimationFrame(step);
+}
+
+function applyViewBox(box) {
+  currentViewBox = box;
+  // Drives the "regions stop carrying the status once you're inside one"
+  // restyle in style.css — see the .italy-map--zoomed block for why.
+  mapSvg.classList.toggle("italy-map--zoomed", zoomedRegion !== null);
+  mapSvg.setAttribute("viewBox", `${box.x} ${box.y} ${box.width} ${box.height}`);
+  // Strokes are specified in user units, so without this a hairline border
+  // would thicken by the zoom factor and swallow small regions whole.
+  mapSvg.style.setProperty("--map-zoom-scale", String(box.width / MAP_BASE_VIEWBOX.width));
+  scaleMarkers();
+}
+
+// One user unit is worth `svgWidthInPixels / viewBoxWidth` screen pixels, so
+// converting a desired pixel size back into user units keeps every marker the
+// same size on screen at any zoom level — including mid-animation.
+function scaleMarkers() {
+  if (!markerLayer || !mapSvg) {
+    return;
+  }
+  const rendered = mapSvg.getBoundingClientRect().width;
+  if (!rendered) {
+    return; // not laid out yet (e.g. display:none); nothing to size against
+  }
+  const unitsPerPixel = currentViewBox.width / rendered;
+  markerLayer.querySelectorAll("circle").forEach((circle) => {
+    const px = Number(circle.dataset.px);
+    circle.setAttribute("r", String(px * unitsPerPixel));
+  });
+}
+
+// Markers exist only for the region currently zoomed into: twelve dots
+// scattered over the whole country would be unreadable at that scale, and the
+// full textual list below the map already covers "show me everything".
+function renderSiteMarkers() {
+  if (!markerLayer) {
+    return;
+  }
+  markerLayer.textContent = "";
+  if (!zoomedRegion) {
+    return;
+  }
+
+  facilities
+    .filter((f) => f.region === zoomedRegion && f.map_x != null && f.map_y != null)
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .forEach((facility) => markerLayer.appendChild(buildSiteMarker(facility)));
+
+  scaleMarkers();
+}
+
+function buildSiteMarker(facility) {
+  const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  group.setAttribute("class", `site-marker ${STATUS_VISUAL_CLASS[facility.status]}`);
+  group.setAttribute("transform", `translate(${facility.map_x} ${facility.map_y})`);
+  group.setAttribute("role", "button");
+  group.setAttribute("tabindex", "0");
+  group.dataset.facilityId = String(facility.id);
+
+  // Same dual annotation the region shapes use: <title> for the native mouse
+  // tooltip, aria-label as the authoritative accessible name. Both carry the
+  // status word, so a marker never conveys its state by colour alone.
+  const summary = t("map.site_summary", {
+    name: facility.name,
+    municipality: facility.municipality || facility.region,
+    status: t(STATUS_LABEL_KEY[facility.status]),
+  });
+  group.setAttribute("aria-label", summary);
+  const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+  title.textContent = summary;
+  group.appendChild(title);
+
+  // Only an unattended alarm gets the pulsing halo — the same "nobody is on
+  // it yet" signal the status dots and the landing card already use.
+  if (facility.status === "alarm") {
+    group.appendChild(makeMarkerCircle("site-marker__halo", MARKER_HALO_PX));
+  }
+  group.appendChild(makeMarkerCircle("site-marker__dot", MARKER_DOT_PX));
+  // A 10px dot is an uncomfortably small target, especially on a touch
+  // screen, so an invisible larger circle takes the hits.
+  group.appendChild(makeMarkerCircle("site-marker__hit", MARKER_HIT_PX));
+
+  return group;
+}
+
+function makeMarkerCircle(className, pixelRadius) {
+  const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  circle.setAttribute("class", className);
+  // Radius is set later, in screen-pixel terms, by scaleMarkers().
+  circle.dataset.px = String(pixelRadius);
+  return circle;
+}
+
+function handleSiteMarkerClick(event) {
+  const marker = event.target.closest(".site-marker");
+  if (marker) {
+    // Stop the click from also reaching the region underneath, which would
+    // immediately re-zoom (or, worse, toggle the filter back off).
+    event.stopPropagation();
+    activateSiteMarker(marker);
+  }
+}
+
+function handleSiteMarkerKeydown(event) {
+  if (event.key !== "Enter" && event.key !== " ") {
+    return;
+  }
+  const marker = event.target.closest(".site-marker");
+  if (!marker) {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  activateSiteMarker(marker);
+}
+
+// One destination, not a parallel one: a marker goes exactly where clicking
+// the same site's card in the list goes.
+function activateSiteMarker(marker) {
+  window.location.href = `/dashboard/sites/${marker.dataset.facilityId}`;
+}
+
+function updateMapControls() {
+  const resetButton = document.querySelector(".map-reset");
+  if (resetButton) {
+    resetButton.hidden = !zoomedRegion;
+  }
+}
+
+function announceMapState(message) {
+  const status = document.querySelector(".map-status");
+  if (status) {
+    status.textContent = message;
   }
 }
 
@@ -252,6 +560,9 @@ function renderAll(role) {
   if (role === "manager") {
     renderRegionMap();
     renderFacilityList();
+    // Live status changes have to repaint the markers too, or a site could go
+    // into alarm while you're looking straight at its dot and nothing moves.
+    renderSiteMarkers();
   } else if (role === "field_worker") {
     renderAlarmList();
     renderAttentionList();
@@ -465,25 +776,36 @@ function handleRegionMapKeydown(event) {
   activateRegionTile(tile);
 }
 
-function activateRegionTile(tile) {
-  const region = tile.dataset.region;
-  const wasActive = tile.getAttribute("aria-pressed") === "true";
-
-  document.querySelectorAll("[data-region]").forEach((t) => {
-    t.setAttribute("aria-pressed", "false");
-    t.classList.remove("is-active");
+// Drops the region filter and every visual trace of it. The single place
+// "nothing is selected" is expressed, so the map, the highlight and the list
+// can't be left disagreeing about it.
+function clearRegionSelection() {
+  activeRegionFilter = null;
+  document.querySelectorAll("[data-region]").forEach((tile) => {
+    tile.setAttribute("aria-pressed", "false");
+    tile.classList.remove("is-active");
   });
+  updateHighlightOverlays();
+  renderFacilityList();
+}
 
-  if (wasActive) {
-    activeRegionFilter = null;
-  } else {
-    activeRegionFilter = region;
-    tile.setAttribute("aria-pressed", "true");
-    tile.classList.add("is-active");
+function activateRegionTile(tile) {
+  // Clicking the selected region again deselects it, which is the same thing
+  // as "back to all of Italy" — so it goes through the same function rather
+  // than through a second copy of the logic that could drift from it.
+  if (tile.getAttribute("aria-pressed") === "true") {
+    resetMapZoom();
+    return;
   }
+
+  clearRegionSelection();
+  activeRegionFilter = tile.dataset.region;
+  tile.setAttribute("aria-pressed", "true");
+  tile.classList.add("is-active");
 
   updateHighlightOverlays();
   renderFacilityList();
+  zoomMapToRegion(activeRegionFilter);
 }
 
 async function handleAcknowledgeFormSubmit(event) {

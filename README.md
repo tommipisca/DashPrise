@@ -8,7 +8,7 @@ DashPrise is a personal project exploring what an internal company tool looks li
 
 The long-term idea is a single dashboard covering most of what a small-to-mid-size company currently juggles across disconnected tools — self-hosted, so it runs on the company's own network instead of depending on third-party cloud services. Modules, roughly in the order they're built:
 
-1. **Facility status monitoring** *(built)* — a live map of company sites with status (healthy / warning / active alarm / alarm being handled), updated over WebSocket, so managers get an at-a-glance view instead of digging through emails. A field worker can take an alarm in charge, describe it and resolve it; each site has a detail page with a full problem/attention episode log. Currently built with **simulated data**; in production it's designed to pull real status from the company's own systems (the simulated feed is a dev/portfolio stand-in, swappable at a single point). Either way, DashPrise is a visualization layer, not a certified monitoring/alarm system, and must never be relied on as one. See "A note on scope" below.
+1. **Facility status monitoring** *(built)* — a live map of company sites with status (healthy / warning / active alarm / alarm being handled), updated over WebSocket, so managers get an at-a-glance view instead of digging through emails. Clicking a region zooms the map into it and plots each site at its real geographic position as a status-coloured dot, pulsing while an alarm is unattended; each site carries a registry (address, coordinates, plant type and capacity, client, on-site contact) shown on its detail page. A field worker can take an alarm in charge, describe it and resolve it; each site has a detail page with a full problem/attention episode log. Currently built with **simulated data**; in production it's designed to pull real status from the company's own systems (the simulated feed is a dev/portfolio stand-in, swappable at a single point). Either way, DashPrise is a visualization layer, not a certified monitoring/alarm system, and must never be relied on as one. See "A note on scope" below.
 2. **Employee status & leave** *(built)* — availability computed from each person's work schedule (and their approved leave), plus a leave module: anyone can request time off, HR and admins review/approve them, a per-employee detail shows their schedule and leave at a glance, and month calendars show absences at three scopes: your own on "My leave", everybody's in HR's "Leave management", one person's on their employee detail.
 3. **User administration** *(built)* — an admin role with a screen to create/edit/remove accounts and an access log, replacing the dev seed script.
 4. **Lightweight file changelog** *(planned)* — a human-readable "who changed this file and why" history for shared documents, without requiring anyone to learn Git.
@@ -75,13 +75,14 @@ DashPrise/
 ├── app/
 │   ├── main.py            # FastAPI app, middleware, routing, lifespan
 │   ├── database.py        # SQLModel engine/session + tiny SQLite column migrations
-│   ├── models.py          # User (+ Role enum, work schedule), Facility, Problem,
-│   │                      #   LeaveRequest, AccessEvent
+│   ├── models.py          # User (+ Role enum, work schedule), Facility (+ registry),
+│   │                      #   Problem, LeaveRequest, AccessEvent
 │   ├── auth.py            # password hashing, session helpers, require_role(...)
 │   ├── simulation.py      # background task: simulated facility-status feed
 │   ├── ws.py              # WebSocket broadcast helpers
 │   ├── availability.py    # employee availability (schedule + approved leave)
 │   ├── problems.py        # site problem/attention episode lifecycle
+│   ├── geo.py             # lat/lon -> map coordinates (calibrated projection)
 │   ├── leave.py           # leave-request validation + review rules
 │   ├── calendar_view.py   # leave calendar: month grid + entry shaping (pure)
 │   ├── leave_calendar.py  # DB glue for the calendars (scope per page)
@@ -99,14 +100,18 @@ DashPrise/
 
 - [x] Facility status map (simulated data), live updates via WebSocket
 - [x] Site detail with problem/attention episode log; field-worker take-in-charge & resolve
+- [x] Site registry (address, coordinates, plant data, client, contact) + geographic map: click a region to zoom in and see each site plotted at its real position
 - [x] Admin role + screen for managing user accounts (replacing the seed script) + access log
 - [x] Internationalization (EN/IT) and light/dark themes
 - [x] Employee availability view (schedule-based) + per-employee detail
 - [x] HR role
 - [x] Leave (ferie) module — requests for everyone, HR/admin review, availability integration
 - [x] Leave calendars — personal (My leave), all-employees (Leave management), per-employee (Employee status)
-- [ ] HR complaints module
-- [ ] Lightweight per-file changelog
+- [ ] Manager-owned site management form (create/edit sites and their registry)
+- [ ] More usable site list (search, status filters, sorting)
+- [ ] Deeper episode history (unified timeline, time-to-resolve)
+- [ ] HR complaints module *(deferred indefinitely)*
+- [ ] Lightweight per-file changelog *(deferred indefinitely)*
 - [x] Devices module — a 3D model of the office with every shared device placed in it (printers, plotters, scanners, displays, projectors, network gear), how to connect to each, live status and consumables, role-based access, and fault reporting handled by admins
 
 ## License
