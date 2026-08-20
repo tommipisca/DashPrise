@@ -129,7 +129,13 @@ def dashboard(
     has_alarm = False
     if user.role in (Role.MANAGER, Role.FIELD_WORKER):
         has_alarm = session.exec(
-            select(Facility).where(Facility.status == FacilityStatus.ALARM)
+            select(Facility).where(
+                Facility.status == FacilityStatus.ALARM,
+                # A decommissioned site isn't on the map, so a card pulsing
+                # for one would send the manager looking for something that
+                # isn't there.
+                Facility.decommissioned_on.is_(None),
+            )
         ).first() is not None
     # Same idea for the devices card: it pulses while some device has an open
     # fault nobody has taken in charge. One cheap query, like has_alarm above.

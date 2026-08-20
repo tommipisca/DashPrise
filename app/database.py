@@ -59,6 +59,9 @@ _SQLITE_COLUMN_MIGRATIONS = {
         "contact_name": "TEXT",
         "contact_phone": "TEXT",
         "notes": "TEXT",
+        # Null = active. Sites are decommissioned, never deleted — see the
+        # Facility model for why.
+        "decommissioned_on": "DATE",
     },
 }
 

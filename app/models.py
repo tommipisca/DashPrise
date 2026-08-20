@@ -168,6 +168,23 @@ class Facility(SQLModel, table=True):
     # touches what is true about the site permanently.
     notes: Optional[str] = Field(default=None)
 
+    # When the company stopped operating this site. None = still active.
+    #
+    # Sites are decommissioned, never deleted. A finished contract does not
+    # unmake what happened at the site, and its Problem history references
+    # this row by id without a foreign key, so deleting would leave that log
+    # orphaned and unreadable. A decommissioned site drops out of the map,
+    # the site list and the simulator, but keeps its detail page and its whole
+    # episode history, and can be reinstated.
+    #
+    # A date rather than a boolean on purpose: it records *when*, which is the
+    # part anyone reading the history later actually wants.
+    decommissioned_on: Optional[date] = Field(default=None)
+
+    @property
+    def is_active(self) -> bool:
+        return self.decommissioned_on is None
+
     # Set when an alarm is taken in charge: either a field worker
     # acknowledging via POST /facilities/{id}/acknowledge, or the
     # simulator standing in for one (see app/simulation.py). Cleared once

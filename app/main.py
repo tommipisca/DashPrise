@@ -27,6 +27,7 @@ from .routers import devices as devices_router
 from .routers import facilities as facilities_router
 from .routers import language as language_router
 from .routers import leave as leave_router
+from .routers import sites_admin as sites_admin_router
 from .routers import theme as theme_router
 from .simulation import run_simulation_loop
 
@@ -97,6 +98,12 @@ app.add_middleware(
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
 app.include_router(auth_router.router)
+# BEFORE the dashboard router, deliberately: dashboard owns
+# /dashboard/sites/{facility_id} with an int parameter, and FastAPI matches in
+# registration order without falling through on a type mismatch — the other
+# way round, /dashboard/sites/manage would be answered with a 422. There is a
+# test asserting that page returns 200, so this can't be quietly reordered.
+app.include_router(sites_admin_router.router)
 app.include_router(dashboard_router.router)
 app.include_router(facilities_router.router)
 app.include_router(devices_router.router)

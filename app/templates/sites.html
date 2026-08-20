@@ -8,7 +8,12 @@
   </p>
 
   <section class="hero hero--compact">
-    <h1>{{ t('dashboard.sites') }}</h1>
+    {# The registry lives here rather than as another landing card: it sits
+       next to the thing it governs, and the landing grid is already full. #}
+    <div class="section-head">
+      <h1>{{ t('dashboard.sites') }}</h1>
+      <a class="btn btn-secondary btn-sm" href="/dashboard/sites/manage">{{ t('sites.manage') }}</a>
+    </div>
   </section>
 
   {# The facility map + list, moved here from the (now card-based) landing

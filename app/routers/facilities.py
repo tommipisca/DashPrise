@@ -66,7 +66,13 @@ def list_facilities(
     session: Session = Depends(get_session),
     user: User = Depends(require_role(*FACILITY_VIEWERS)),
 ):
-    facilities = session.exec(select(Facility)).all()
+    # Decommissioned sites are excluded here rather than filtered on the
+    # client: this endpoint feeds the map, the manager's list and the field
+    # worker's alarm list, and a retired site belongs in none of them. It is
+    # still reachable at its own detail page, and in the manager's registry.
+    facilities = session.exec(
+        select(Facility).where(Facility.decommissioned_on.is_(None))
+    ).all()
     return [_serialize(f) for f in facilities]
 
 

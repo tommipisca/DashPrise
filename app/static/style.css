@@ -1755,3 +1755,67 @@ a.dash-card:hover::after { transform: scaleX(1); }
   /* Repeat reports are appended on their own lines (see devices.report_issue). */
   white-space: pre-line;
 }
+
+
+/* --- Site registry form (templates/site_form.html) ---
+   .stack-form is 26rem wide, which suits a short admin form but not a dozen
+   registry fields plus a map, so this one widens and groups them. */
+.site-form {
+  max-width: 44rem;
+  gap: var(--space-5);
+}
+
+.site-form__group {
+  border: none;
+  border-top: 1px solid var(--color-border);
+  margin: 0;
+  padding: var(--space-4) 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.site-form__group:first-of-type { border-top: none; padding-top: 0; }
+
+/* A real <legend>: it names the group for a screen reader as well as on
+   screen, which a styled <h3> would not. Same "instrument readout" treatment
+   as the other data labels. */
+.site-form__group legend {
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* Pairs that belong together (town/province, lat/lon), stacking when tight. */
+.site-form__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.site-form__row .field { flex: 1 1 12rem; }
+.site-form__row .field--narrow { flex: 0 1 7rem; }
+
+.site-form__map-hint { margin-bottom: calc(-1 * var(--space-2)); }
+
+/* The picker map. Crosshair because the whole surface is clickable — unlike
+   the sites map, where only the six regions do anything. */
+.site-form__map {
+  /* Capped rather than full-width: the map's aspect is 610:793, so at the
+     form's 44rem it came out 620x806 — taller than the window, which both
+     buries the rest of the form and makes the picker feel like the page.
+     26rem keeps it about 540px tall, still large enough to click precisely. */
+  max-width: 26rem;
+  cursor: crosshair;
+}
+.site-form__map .region-shape[data-region] { cursor: crosshair; }
+
+/* The placed point. Accent rather than a status colour: a site being filled in
+   has no status yet, and borrowing green or red would say something untrue. */
+.site-marker--picked .site-marker__dot {
+  fill: var(--color-accent);
+  stroke: var(--map-marker-ring, #ffffff);
+  stroke-width: calc(2 * var(--map-zoom-scale, 1));
+  paint-order: stroke;
+}

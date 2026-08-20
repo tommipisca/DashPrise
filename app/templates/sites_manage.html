@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}DashPrise — {{ t('sites.registry_title') }}{% endblock %}
+
+{% block content %}
+  <p class="back-link-wrap"><a class="back-link" href="/dashboard/sites">&larr; {{ t('detail.back_to_sites') }}</a></p>
+
+  <section class="hero hero--compact">
+    <div class="section-head">
+      <h1>{{ t('sites.registry_title') }}</h1>
+      <a class="btn btn-primary btn-sm" href="/dashboard/sites/manage/new">{{ t('sites.new') }}</a>
+    </div>
+    <p>{{ t('sites.registry_lead') }}</p>
+  </section>
+
+  {# Raised when decommissioning is refused because the site still has an open
+     episode. Rendered here rather than as a redirect + flash because the
+     project has no flash mechanism, and a re-render keeps the manager on the
+     page they acted from. #}
+  {% if error %}
+    <div class="alert" role="alert">{{ t(error) }}</div>
+  {% endif %}
+
+  {% if facilities %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ t('sites.col_name') }}</th>
+            <th>{{ t('sites.col_region') }}</th>
+            <th>{{ t('sites.col_town') }}</th>
+            <th>{{ t('sites.col_status') }}</th>
+            <th class="data-table__actions">{{ t('sites.col_actions') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for facility in facilities %}
+            <tr>
+              {# Plain text, not a link. The name used to link to the site's
+                 operational detail page while the button next to it opened the
+                 edit form — two destinations from one row, which read as a
+                 mistake. The registry's job is editing; the detail page is
+                 reached from the Sites map and list. #}
+              <td>{{ facility.name }}</td>
+              <td>{{ facility.region }}</td>
+              <td>{{ facility.municipality or '—' }}</td>
+              <td>
+                {# Never colour alone: each pill carries its word. #}
+                {% if facility.decommissioned_on %}
+                  <span class="log-result log-result--fail">{{ t('sites.status_decommissioned') }}</span>
+                  <span class="detail-since">{{ t('sites.decommissioned_since', date=facility.decommissioned_on.strftime('%Y-%m-%d')) }}</span>
+                {% else %}
+                  <span class="log-result log-result--ok">{{ t('sites.status_active') }}</span>
+                {% endif %}
+              </td>
+              <td class="data-table__actions">
+                <a class="btn btn-secondary btn-sm" href="/dashboard/sites/manage/{{ facility.id }}/edit">{{ t('admin.action_edit') }}</a>
+                {% if facility.decommissioned_on %}
+                  <form method="post" action="/dashboard/sites/manage/{{ facility.id }}/reinstate" class="inline-form">
+                    <button type="submit" class="btn btn-secondary btn-sm">{{ t('sites.reinstate') }}</button>
+                  </form>
+                {% else %}
+                  {# data-confirm = the in-app dialog message (see app.js). Not
+                     a destructive red button: decommissioning is reversible and
+                     loses nothing, unlike the device delete this pattern was
+                     borrowed from. #}
+                  <form method="post" action="/dashboard/sites/manage/{{ facility.id }}/decommission" class="inline-form"
+                        data-confirm="{{ t('sites.confirm_decommission', name=facility.name) }}">
+                    <button type="submit" class="btn btn-secondary btn-sm">{{ t('sites.decommission') }}</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="field-hint">{{ t('sites.none') }}</p>
+  {% endif %}
+
+  {% include "_confirm_dialog.html" %}
+{% endblock %}

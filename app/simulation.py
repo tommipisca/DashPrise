@@ -79,11 +79,20 @@ def _pick_next_status(current: FacilityStatus) -> FacilityStatus:
 
 
 def selectable_facilities(facilities):
-    """The facilities the simulator is allowed to mutate: everything except
-    sites a real human is currently handling (`human_held`). Freezing those
-    means an alarm a technician took in charge isn't auto-resolved out from
-    under them — it waits for the human to mark it resolved (see models.py)."""
-    return [f for f in facilities if not f.human_held]
+    """The facilities the simulator is allowed to mutate.
+
+    Two exclusions:
+
+      * sites a real human is currently handling (`human_held`) — freezing
+        those means an alarm a technician took in charge isn't auto-resolved
+        out from under them; it waits for the human to mark it resolved.
+      * decommissioned sites, which the company no longer operates. Leaving
+        them in would have the feed inventing alarms for a site that isn't
+        drawn anywhere, and that nobody could act on.
+
+    See models.py for both flags.
+    """
+    return [f for f in facilities if not f.human_held and f.decommissioned_on is None]
 
 
 async def _tick() -> None:

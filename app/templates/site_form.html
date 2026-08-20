@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+
+{% set heading = t('sites.edit') if mode == 'edit' else t('sites.new') %}
+{% set plant_keys = {
+  'gas_turbine': 'plant.gas_turbine',
+  'combined_cycle': 'plant.combined_cycle',
+  'cogeneration': 'plant.cogeneration',
+  'geothermal': 'plant.geothermal',
+  'hydroelectric': 'plant.hydroelectric'} %}
+
+{% block title %}DashPrise — {{ heading }}{% endblock %}
+
+{% block content %}
+  <p class="back-link-wrap">
+    <a class="back-link" href="/dashboard/sites/manage">&larr; {{ t('sites.registry_title') }}</a>
+  </p>
+
+  <section class="hero hero--compact"><h1>{{ heading }}</h1></section>
+
+  {% if errors %}
+    <div class="alert" role="alert">
+      <ul class="form-errors">
+        {% for e in errors %}<li>{{ t(e) }}</li>{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <form method="post"
+        action="{% if mode == 'edit' %}/dashboard/sites/manage/{{ facility.id }}{% else %}/dashboard/sites/manage{% endif %}"
+        class="stack-form site-form">
+
+    <fieldset class="site-form__group">
+      <legend>{{ t('sites.section_identity') }}</legend>
+
+      <div class="field">
+        <label for="name">{{ t('sites.field_name') }}</label>
+        <input type="text" id="name" name="name" value="{{ values.name }}" required autofocus>
+      </div>
+
+      <div class="field">
+        <label for="region">{{ t('sites.field_region') }}</label>
+        {# Only the six regions the map can draw: a site anywhere else would
+           have no shape to sit in and would be unreachable through the UI.
+           The server re-checks this. #}
+        <select id="region" name="region" required>
+          <option value="">—</option>
+          {% for region in regions %}
+            <option value="{{ region }}"{% if region == values.region %} selected{% endif %}>{{ region }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </fieldset>
+
+    <fieldset class="site-form__group">
+      <legend>{{ t('detail.where_heading') }}</legend>
+
+      <div class="field">
+        <label for="address">{{ t('site.address') }}</label>
+        <input type="text" id="address" name="address" value="{{ values.address }}">
+      </div>
+
+      <div class="site-form__row">
+        <div class="field">
+          <label for="municipality">{{ t('site.municipality') }}</label>
+          <input type="text" id="municipality" name="municipality" value="{{ values.municipality }}">
+        </div>
+        <div class="field field--narrow">
+          <label for="province">{{ t('site.province') }}</label>
+          <input type="text" id="province" name="province" value="{{ values.province }}" maxlength="4">
+        </div>
+      </div>
+
+      <div class="site-form__row">
+        <div class="field">
+          <label for="latitude">{{ t('site.coordinates') }} — lat</label>
+          {# text, not number: the field accepts a comma as the decimal
+             separator (an Italian keyboard types 43,5485), which a number
+             input silently rejects. The server parses both. #}
+          <input type="text" id="latitude" name="latitude" value="{{ values.latitude }}"
+                 inputmode="decimal" required>
+        </div>
+        <div class="field">
+          <label for="longitude">{{ t('site.coordinates') }} — lon</label>
+          <input type="text" id="longitude" name="longitude" value="{{ values.longitude }}"
+                 inputmode="decimal" required>
+        </div>
+      </div>
+
+      {# Click-to-place map. Progressive enhancement in the strict sense: the
+         two fields above are the real input and work on their own, with the
+         map as a faster way to fill them. With JavaScript off it stays a
+         picture of Italy and nothing is lost. #}
+      <p class="field-hint site-form__map-hint">{{ t('sites.map_hint_form') }}</p>
+      <div class="region-map site-form__map" id="site-picker"
+           data-empty-hint="{{ t('sites.pick_region_first') }}">
+        {% include "_italy_map.html" %}
+      </div>
+      <script id="site-projection" type="application/json">{{ projection|tojson }}</script>
+    </fieldset>
+
+    <fieldset class="site-form__group">
+      <legend>{{ t('detail.plant_heading') }}</legend>
+
+      <div class="field">
+        <label for="plant_type">{{ t('site.plant_type') }} <span class="field-hint">({{ t('sites.optional') }})</span></label>
+        <select id="plant_type" name="plant_type">
+          <option value="">—</option>
+          {% for kind in plant_types %}
+            <option value="{{ kind }}"{% if kind == values.plant_type %} selected{% endif %}>{{ t(plant_keys[kind]) }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="site-form__row">
+        <div class="field">
+          <label for="capacity_mw">{{ t('site.capacity') }} (MW)</label>
+          <input type="text" id="capacity_mw" name="capacity_mw" value="{{ values.capacity_mw }}" inputmode="decimal">
+        </div>
+        <div class="field">
+          <label for="commissioned_on">{{ t('site.commissioned') }}</label>
+          <input type="date" id="commissioned_on" name="commissioned_on" value="{{ values.commissioned_on }}">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="client">{{ t('site.client') }}</label>
+        <input type="text" id="client" name="client" value="{{ values.client }}">
+      </div>
+    </fieldset>
+
+    <fieldset class="site-form__group">
+      <legend>{{ t('sites.section_contact') }}</legend>
+
+      <div class="site-form__row">
+        <div class="field">
+          <label for="contact_name">{{ t('site.contact') }}</label>
+          <input type="text" id="contact_name" name="contact_name" value="{{ values.contact_name }}">
+        </div>
+        <div class="field">
+          <label for="contact_phone">{{ t('sites.contact_phone') }}</label>
+          <input type="text" id="contact_phone" name="contact_phone" value="{{ values.contact_phone }}">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="notes">{{ t('site.notes') }}</label>
+        <textarea id="notes" name="notes" rows="3">{{ values.notes }}</textarea>
+      </div>
+    </fieldset>
+
+    <div class="action-row">
+      <button type="submit" class="btn btn-primary">{{ t('sites.save') }}</button>
+      <a class="btn btn-secondary" href="/dashboard/sites/manage">{{ t('sites.cancel') }}</a>
+    </div>
+  </form>
+{% endblock %}
+
+{% block scripts %}
+  <script src="/static/site-form.js"></script>
+{% endblock %}
