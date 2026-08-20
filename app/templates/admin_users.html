@@ -56,17 +56,5 @@
     </table>
   </div>
 
-  {# In-app confirmation for deletes (replaces the browser's confirm()).
-     app.js intercepts a form[data-confirm] submit, fills the message and
-     opens this native <dialog>; confirming submits the stashed form. #}
-  <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-dialog-title">
-    <form method="dialog" class="confirm-dialog__inner">
-      <h2 id="confirm-dialog-title">{{ t('admin.delete_confirm') }}</h2>
-      <p class="confirm-dialog__message"></p>
-      <div class="confirm-dialog__actions">
-        <button type="submit" value="cancel" class="btn btn-secondary btn-sm">{{ t('admin.cancel') }}</button>
-        <button type="button" class="btn btn-danger btn-sm" data-confirm-ok>{{ t('admin.action_delete') }}</button>
-      </div>
-    </form>
-  </dialog>
+  {% include "_confirm_dialog.html" %}
 {% endblock %}

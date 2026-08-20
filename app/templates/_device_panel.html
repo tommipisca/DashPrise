@@ -1,0 +1,138 @@
+{# One device's full body: how to reach it, what it's running low on, who may
+   use it, and its fault log.
+
+   Expects: device, room, endpoints, supplies, allowed_roles,
+   allowed_role_names, open_issue, issues, may_use, can_manage. #}
+
+<section class="hero hero--compact">
+  <h1>{{ device.name }}</h1>
+  <p>
+    {{ room.name }} &middot; {{ t('devices.floor', floor=room.floor) }} &middot;
+    <span class="role-pill">{{ t('devices.kind.' + device.kind.value) }}</span>
+    <span class="status-pill">
+      <span class="status-dot status-{{ device.status.value }}" aria-hidden="true"></span>
+      {{ t('devices.status.' + device.status.value) }}
+    </span>
+  </p>
+  {% if device.model %}<p class="detail-meta"><span>{{ t('devices.model') }}: <strong>{{ device.model }}</strong></span></p>{% endif %}
+</section>
+
+{% if not may_use %}
+  <p class="module-hint">{{ t('devices.no_access') }}</p>
+{% endif %}
+
+<section class="detail-panel detail-panel--plain">
+  <h2 class="eyebrow">{{ t('devices.connect') }}</h2>
+  <ul class="endpoint-list">
+    {% for endpoint in endpoints %}
+      <li class="endpoint">
+        <span class="endpoint__label">{{ endpoint.label }}</span>
+        <code class="endpoint__value">{{ endpoint.value }}</code>
+        {% if endpoint.copyable %}
+          {# Enhancement only — without JS the value above is still selectable
+             text, which is what people did before the button existed. #}
+          <button type="button" class="btn btn-secondary btn-sm js-copy"
+                  data-copy="{{ endpoint.value }}"
+                  data-copied="{{ t('devices.copied') }}">
+            {{ t('devices.copy') }}
+          </button>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+</section>
+
+{% if supplies %}
+  <section class="detail-panel detail-panel--plain">
+    <h2 class="eyebrow">{{ t('devices.supplies') }}</h2>
+    <ul class="supply-list">
+      {% for supply in supplies %}
+        <li class="supply{% if supply.level_pct <= 15 %} supply--low{% endif %}">
+          <span class="supply__label">{{ supply.label }}</span>
+          {# The bar is decorative: the number beside it carries the value, so
+             the level is never conveyed by width or colour alone. #}
+          <span class="supply__bar" aria-hidden="true">
+            <span class="supply__fill" style="width: {{ supply.level_pct }}%"></span>
+          </span>
+          <span class="supply__value">{{ supply.level_pct }}{{ supply.unit }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}
+
+<section class="detail-panel detail-panel--plain">
+  <h2 class="eyebrow">{{ t('devices.access') }}</h2>
+  {% if allowed_roles %}
+    {# allowed_role_names is built in routers/devices.py — see the comment
+       there for why the translation doesn't happen in this template. #}
+    <p>{{ t('devices.access_restricted', roles=allowed_role_names) }}</p>
+  {% else %}
+    <p>{{ t('devices.access_all') }}</p>
+  {% endif %}
+</section>
+
+{# Alarm red while a fault is open, neutral when the log is just history. #}
+<section class="detail-panel{% if not open_issue %} detail-panel--plain{% endif %}">
+  <h2 class="eyebrow">{{ t('devices.issues') }}</h2>
+
+  {% if open_issue %}
+    <p class="detail-meta">
+      <span>{{ t('devices.issue_open') }}:
+        <strong>{{ open_issue.detected_at.strftime('%Y-%m-%d %H:%M') }} UTC</strong></span>
+      <span>{{ t('devices.issue_reported_by', name=open_issue.reported_by) }}</span>
+      {% if open_issue.assigned_to %}
+        <span>{{ t('devices.issue_assigned_to', name=open_issue.assigned_to) }}</span>
+      {% else %}
+        <span><em>{{ t('devices.issue_unassigned') }}</em></span>
+      {% endif %}
+    </p>
+    {% if open_issue.note %}<p class="issue-note">{{ open_issue.note }}</p>{% endif %}
+
+    {% if can_manage %}
+      <div class="action-row">
+        {% if not open_issue.assigned_to %}
+          <form method="post"
+                action="/dashboard/devices/{{ device.id }}/issues/{{ open_issue.id }}/take">
+            <button type="submit" class="btn btn-primary btn-sm">
+              {{ t('devices.issue_take') }}
+            </button>
+          </form>
+        {% endif %}
+        <form method="post"
+              action="/dashboard/devices/{{ device.id }}/issues/{{ open_issue.id }}/resolve">
+          <button type="submit" class="btn btn-secondary btn-sm">
+            {{ t('devices.issue_resolve') }}
+          </button>
+        </form>
+      </div>
+    {% endif %}
+  {% endif %}
+
+  <form method="post" action="/dashboard/devices/{{ device.id }}/issues"
+        class="note-form">
+    <label class="field-label" for="issue-note-{{ device.id }}">
+      {{ t('devices.issue_describe') }}
+    </label>
+    <textarea class="note-form__input" id="issue-note-{{ device.id }}"
+              name="note" rows="2"></textarea>
+    <button type="submit" class="btn btn-primary btn-sm">
+      {{ t('devices.issue_submit') }}
+    </button>
+  </form>
+
+  {% set past = issues | rejectattr('resolved_at', 'none') | list %}
+  {% if past %}
+    <ul class="detail-history">
+      {% for issue in past %}
+        <li>
+          <span>{{ issue.detected_at.strftime('%Y-%m-%d %H:%M') }} UTC</span>
+          {% if issue.note %}<span class="issue-note">{{ issue.note }}</span>{% endif %}
+          <span>{{ t('devices.issue_resolved_by', name=issue.resolved_by or '—') }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% elif not open_issue %}
+    <p class="field-hint">{{ t('devices.issue_none') }}</p>
+  {% endif %}
+</section>

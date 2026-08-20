@@ -12,7 +12,7 @@ The long-term idea is a single dashboard covering most of what a small-to-mid-si
 2. **Employee status & leave** *(built)* — availability computed from each person's work schedule (and their approved leave), plus a leave module: anyone can request time off, HR and admins review/approve them, a per-employee detail shows their schedule and leave at a glance, and month calendars show absences at three scopes: your own on "My leave", everybody's in HR's "Leave management", one person's on their employee detail.
 3. **User administration** *(built)* — an admin role with a screen to create/edit/remove accounts and an access log, replacing the dev seed script.
 4. **Lightweight file changelog** *(planned)* — a human-readable "who changed this file and why" history for shared documents, without requiring anyone to learn Git.
-5. **Device/resource management** *(planned)* — e.g. finding and using the right shared printer via a floor map instead of a long device list.
+5. **Device/resource management** *(built)* — finding and using the right shared device through an orbitable 3D model of the office instead of a long, cryptic device list. The 3D view is an enhancement: the same information is a searchable, keyboard-navigable list that works with JavaScript off.
 6. **HR complaints** *(planned)* — handling employee complaints/cases alongside leave.
 
 This list is a roadmap, not a promise — modules will only get built if the ones before them turn out well.
@@ -49,6 +49,7 @@ pip install -r requirements.txt
 # 4. Seed development data
 python scripts/seed_users.py       # one test account per role
 python scripts/seed_facilities.py  # simulated sites across regions
+python scripts/seed_office.py      # the office layout + its shared devices
 python scripts/seed_leave.py       # a few sample leave requests (optional)
 
 # 5. Run the app locally
@@ -106,7 +107,7 @@ DashPrise/
 - [x] Leave calendars — personal (My leave), all-employees (Leave management), per-employee (Employee status)
 - [ ] HR complaints module
 - [ ] Lightweight per-file changelog
-- [ ] Device/resource management (starting with shared printers)
+- [x] Devices module — a 3D model of the office with every shared device placed in it (printers, plotters, scanners, displays, projectors, network gear), how to connect to each, live status and consumables, role-based access, and fault reporting handled by admins
 
 ## License
 

@@ -17,10 +17,13 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from .auth import NotAuthenticatedException
 from .database import engine, init_db
+from .device_simulation import run_device_simulation_loop
 from .problems import backfill_open_problems
 from .routers import admin as admin_router
+from .routers import admin_devices as admin_devices_router
 from .routers import auth as auth_router
 from .routers import dashboard as dashboard_router
+from .routers import devices as devices_router
 from .routers import facilities as facilities_router
 from .routers import language as language_router
 from .routers import leave as leave_router
@@ -59,17 +62,23 @@ async def lifespan(app: FastAPI):
     # killed abruptly with the process, so its `finally`/cleanup (none
     # yet, but the pattern's here if that changes) would still run.
     simulation_task = asyncio.create_task(run_simulation_loop())
+    # The devices module has its own simulator, deliberately separate from the
+    # facility one: the two stand in for different future data sources (SNMP
+    # polling of the office equipment vs the company's site-status API), so
+    # they get separate loops and separate swap points.
+    device_task = asyncio.create_task(run_device_simulation_loop())
     yield
     # Cancel the loop and then await it, so it actually unwinds (running
     # any cleanup in its finally blocks) before shutdown completes,
     # rather than being abandoned mid-tick. Awaiting a cancelled task
     # re-raises CancelledError, which we swallow — that's the expected,
     # successful outcome here, not an error.
-    simulation_task.cancel()
-    try:
-        await simulation_task
-    except asyncio.CancelledError:
-        pass
+    for task in (simulation_task, device_task):
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
 
 
 app = FastAPI(title="DashPrise", lifespan=lifespan)
@@ -90,10 +99,12 @@ app.mount("/static", StaticFiles(directory="app/static"), name="static")
 app.include_router(auth_router.router)
 app.include_router(dashboard_router.router)
 app.include_router(facilities_router.router)
+app.include_router(devices_router.router)
 app.include_router(leave_router.router)
 app.include_router(language_router.router)
 app.include_router(theme_router.router)
 app.include_router(admin_router.router)
+app.include_router(admin_devices_router.router)
 
 
 @app.exception_handler(NotAuthenticatedException)

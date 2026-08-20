@@ -82,3 +82,21 @@ def test_missing_translation_falls_back_to_default_locale():
 def test_missing_placeholder_does_not_crash():
     # Interpolation with a placeholder we didn't supply returns the raw string.
     assert translate("en", "dashboard.filtered_to") == "Filtered to {region}"
+
+
+# --- catalog parity -------------------------------------------------------
+
+def test_catalogs_have_identical_key_sets():
+    """A key present in one catalog and missing from the other renders as a
+    raw key ("devices.title") for half the users. Cheap to check, and easy to
+    get wrong when a whole module's worth of strings is added at once."""
+    import json
+    from pathlib import Path
+
+    base = Path(__file__).resolve().parent.parent / "app" / "translations"
+    en = json.loads((base / "en.json").read_text(encoding="utf-8"))
+    it = json.loads((base / "it.json").read_text(encoding="utf-8"))
+    assert set(en) == set(it), {
+        "only_in_en": sorted(set(en) - set(it)),
+        "only_in_it": sorted(set(it) - set(en)),
+    }

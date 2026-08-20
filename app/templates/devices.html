@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}DashPrise — {{ t('devices.title') }}{% endblock %}
+
+{% block content %}
+  <p class="back-link-wrap"><a class="back-link" href="/dashboard">&larr; {{ t('home.back') }}</a></p>
+
+  <section class="hero hero--compact">
+    <h1>{{ t('devices.title') }}</h1>
+    <p>{{ t('devices.subtitle') }}</p>
+  </section>
+
+  {# The scene container starts EMPTY and hidden. office3d.js reveals it only
+     after Three.js has initialised successfully, so a browser without WebGL —
+     or with JavaScript off — never shows an empty grey box. It just gets the
+     list below, which is the whole module anyway. #}
+  <div class="scene" id="office-scene" hidden>
+    <canvas id="office-canvas" aria-hidden="true"></canvas>
+    <p class="scene__hint">{{ t('devices.scene_hint') }}</p>
+  </div>
+  <script type="application/json" id="office-scene-data">{{ scene | tojson }}</script>
+
+  {% include "_device_drawer.html" %}
+{% endblock %}
+
+{% block scripts %}
+  {# The 3D scene. A module script, and the only page that loads it — see the
+     header comment in office3d.js for why it isn't part of app.js. #}
+  <script type="module" src="/static/office3d.js"></script>
+{% endblock %}

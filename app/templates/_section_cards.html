@@ -11,7 +11,10 @@
         {% if section.available %}
           {# A card marked `alerts` (the sites / my-sites cards) pulses when a
              site is in unattended alarm; `has_alarm` is set by the route. #}
-          {% set is_alerting = section.alerts and has_alarm %}
+          {# `alerts` is either True (the sites feed) or the string "devices"
+             (an unattended device fault) — two different sources, one pulse. #}
+          {% set is_alerting = (section.alerts == 'devices' and has_device_issue)
+                            or (section.alerts is sameas true and has_alarm) %}
           <a class="dash-card{% if is_alerting %} dash-card--alert{% endif %}" href="{{ section.href }}">
             <span class="dash-card__title">{{ t('home.card.' + section.id + '.title') }}</span>
             <span class="dash-card__desc">{{ t('home.card.' + section.id + '.desc') }}</span>
@@ -20,7 +23,7 @@
                  the meaning in text (never colour alone). #}
               <span class="dash-card__alarm">
                 <span class="dash-card__alarm-dot" aria-hidden="true"></span>
-                {{ t('home.card.sites.alarm') }}
+                {{ t('home.card.devices.alarm') if section.alerts == 'devices' else t('home.card.sites.alarm') }}
               </span>
             {% endif %}
           </a>

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block title %}DashPrise — {{ device.name }}{% endblock %}
+
+{% block content %}
+  <p class="back-link-wrap"><a class="back-link" href="/dashboard/devices">&larr; {{ t('devices.back') }}</a></p>
+
+  {% include "_device_panel.html" %}
+{% endblock %}

@@ -38,10 +38,13 @@ class Role(str, Enum):
     MANAGER = "manager"
     STAFF = "staff"
     FIELD_WORKER = "field_worker"
-    # Administration only (user management now; system settings / access logs
-    # later). Deliberately NOT a superset of the others — an admin does not
-    # see the operational views (sites/alarms). Someone who needs both keeps
-    # two accounts. See CLAUDE.md.
+    # Administration of *people and systems* (user management, access logs,
+    # leave review). Deliberately NOT a superset of the others — an admin does
+    # not see the operational site/alarm views. The one operational exception
+    # is the devices module: in a company this size the network administrator
+    # and the IT technician are the same person, so admins take device faults
+    # in charge and resolve them (Tommaso, 2026-08-20). Someone who needs both
+    # sites and administration keeps two accounts. See CLAUDE.md.
     ADMIN = "admin"
     # Human Resources: administers people-data — employee leave (ferie) and
     # complaints (reclami). Like ADMIN, a separate, non-operational role with
@@ -220,3 +223,173 @@ class LeaveRequest(SQLModel, table=True):
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc), index=True
     )
+
+
+class DeviceKind(str, Enum):
+    """What a shared device *is*. Drives its silhouette in the 3D scene and
+    its icon/label in the list — never shape alone, always a text label too.
+
+    Deliberately broader than printers: the module covers every shared piece
+    of office equipment people have to find and connect to.
+    """
+
+    PRINTER = "printer"
+    MFP = "mfp"                # multifunzione: print + scan + copy
+    SCANNER = "scanner"
+    PLOTTER = "plotter"
+    DISPLAY = "display"        # wall-mounted screen / TV
+    PROJECTOR = "projector"
+    NETWORK = "network"        # access point, switch
+    OTHER = "other"
+
+
+class DeviceStatus(str, Enum):
+    """A device's current (simulated) state.
+
+    ATTENTION is "usable, but a human is needed soon" (toner low, lamp hours
+    high); ERROR is "not usable right now". The same distinction WARNING and
+    ALARM draw for facilities, and for the same reason: they need different
+    urgency in the UI but must stay separately reportable.
+    """
+
+    ONLINE = "online"
+    ATTENTION = "attention"
+    ERROR = "error"
+    OFFLINE = "offline"
+
+
+class Room(SQLModel, table=True):
+    """One room of the company office, as a box in the 3D scene.
+
+    Geometry is DATA, not a modelled asset: the scene is built procedurally
+    from these rows at runtime (see app/static/office3d.js), so moving a wall
+    is a number change here rather than a re-export from Blender — and the
+    fictional seeded office (scripts/seed_office.py) can later be replaced
+    with the company's real floor plan without touching rendering code.
+
+    Metres, with the origin at a corner of the building footprint. x/z are the
+    horizontal plane and y is up, matching the Three.js convention so no axis
+    juggling is needed in the renderer. `floor` is an integer storey index.
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+
+    name: str
+    floor: int = Field(default=0, index=True)
+
+    x: float
+    z: float
+    width: float       # extent along x
+    depth: float       # extent along z
+    height: float = Field(default=3.0)
+
+
+class Device(SQLModel, table=True):
+    """A shared device placed in a room.
+
+    x/z are RELATIVE to the room's corner, so moving a room carries its
+    devices with it. `mount` ("floor" | "wall" | "ceiling") decides the y
+    coordinate in the scene — a projector hangs, a display is on a wall, a
+    plotter stands on the ground.
+
+    `room_id` is a soft reference rather than a foreign key, matching the
+    pattern used across this codebase (Problem, LeaveRequest, AccessEvent).
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    room_id: int = Field(index=True)
+
+    kind: DeviceKind = Field(default=DeviceKind.PRINTER, index=True)
+    name: str
+    model: Optional[str] = Field(default=None)
+
+    status: DeviceStatus = Field(default=DeviceStatus.ONLINE, index=True)
+
+    x: float
+    z: float
+    mount: str = Field(default="floor")   # floor | wall | ceiling
+
+    notes: Optional[str] = Field(default=None)
+
+
+class DeviceEndpoint(SQLModel, table=True):
+    """One "how do I reach this thing" line on a device.
+
+    Rows, not fixed columns: a printer needs a UNC path, an IP and a driver
+    name; a projector needs an HDMI input and a room code; an access point
+    needs an SSID. Printer-shaped columns on Device would leave every other
+    kind carrying nullable fields it never uses.
+
+    `copyable` marks the values worth a copy-to-clipboard button — a network
+    path is, a driver name usually isn't.
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    device_id: int = Field(index=True)
+
+    label: str
+    value: str
+    copyable: bool = Field(default=False)
+    sort_order: int = Field(default=0)
+
+
+class DeviceSupply(SQLModel, table=True):
+    """One consumable on a device, as a 0-100 level.
+
+    Same row-not-column trick as DeviceEndpoint: toner K/C/M/Y on a printer,
+    roll stock on a plotter, lamp hours on a projector — one table, different
+    labels. `unit` carries the human reading ("%", "ore", "m").
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    device_id: int = Field(index=True)
+
+    label: str
+    level_pct: int = Field(default=100)
+    unit: str = Field(default="%")
+
+
+class DeviceAccess(SQLModel, table=True):
+    """A role allowed to use a device.
+
+    NO rows for a device means EVERYONE may use it — most office devices are
+    open, and requiring one row per role for the common case would make both
+    the seed and the admin screen needlessly noisy.
+
+    Access is by role, not by department: DashPrise has no departments, and
+    inventing them to gate a printer would be speculative scope.
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    device_id: int = Field(index=True)
+
+    role: Role
+
+
+class DeviceIssue(SQLModel, table=True):
+    """One fault episode on a device, from report to resolution.
+
+    A deliberate parallel of Problem: soft reference to the device, name
+    fields as snapshots so the log survives a user being deleted, and an open
+    issue has resolved_at = None. Unlike Problem there is no simulator-created
+    issue — an issue is always raised by a person — hence `reported_by`, which
+    has no counterpart there.
+
+    Any role may report. Only an ADMIN takes in charge and resolves: in this
+    company the network administrator and the IT technician are the same
+    person, while field workers are on industrial sites, not office printers.
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    device_id: int = Field(index=True)
+
+    detected_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc), index=True
+    )
+    reported_by: str                                   # name snapshot
+    note: Optional[str] = Field(default=None)
+
+    assigned_at: Optional[datetime] = Field(default=None)
+    assigned_to: Optional[str] = Field(default=None)   # admin name snapshot
+    resolved_at: Optional[datetime] = Field(default=None)  # None => still open
+    resolved_by: Optional[str] = Field(default=None)

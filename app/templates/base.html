@@ -42,5 +42,8 @@
      same keys the server uses. tojson escapes it safely for a <script>. #}
   <script>window.I18N = {{ catalog | tojson }};</script>
   <script src="/static/app.js"></script>
+  {# Pages needing extra client code (the devices module's 3D scene) add it
+     here rather than growing app.js, which loads on every single page. #}
+  {% block scripts %}{% endblock %}
 </body>
 </html>

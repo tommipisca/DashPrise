@@ -223,6 +223,11 @@ function connectFacilitiesSocket(role, isReconnect = false) {
 
   socket.addEventListener("message", (event) => {
     const update = JSON.parse(event.data);
+    // Other modules broadcast over the same ConnectionManager (see ws.py), so
+    // dispatch on the type rather than assuming every message is ours.
+    if (update.type !== "facility_update") {
+      return;
+    }
     const facility = facilities.find((f) => f.id === update.facility_id);
     if (!facility) {
       return;
@@ -544,3 +549,116 @@ function handleDeleteConfirmOk(event) {
     form.submit(); // native submit() intentionally does NOT re-fire "submit"
   }
 }
+
+/* --- Copy-to-clipboard (devices module) ---------------------------------
+ *
+ * Progressive enhancement for the connection details on a device page: the
+ * value is always plain selectable text, and the button just saves people
+ * the selection. Delegated from the document so it also works on markup the
+ * devices module injects later.
+ *
+ * The confirmation replaces the button's TEXT rather than flashing a colour,
+ * so a screen reader announces it too.
+ */
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest(".js-copy");
+  if (!button) {
+    return;
+  }
+  const value = button.getAttribute("data-copy") || "";
+  try {
+    await navigator.clipboard.writeText(value);
+  } catch (error) {
+    // Clipboard access can be refused (insecure origin, denied permission).
+    // Nothing to recover: the value is right there to select by hand.
+    console.warn("Could not copy to the clipboard:", error);
+    return;
+  }
+  const original = button.textContent;
+  button.textContent = button.getAttribute("data-copied") || original;
+  button.disabled = true;
+  window.setTimeout(() => {
+    button.textContent = original;
+    button.disabled = false;
+  }, 1500);
+});
+
+/* --- Devices drawer: instant filtering ------------------------------------
+ *
+ * The SERVER already filters this list (see filter_rooms in app/devices.py) —
+ * that's what makes the drawer usable with JavaScript off, which matters
+ * because the drawer, not the 3D canvas, is this module's accessible
+ * interface. This is only the enhancement on top: filter as you type, and
+ * hide the submit button that's doing the work when JS is absent.
+ *
+ * Deliberately lives here rather than in office3d.js: a browser with no WebGL
+ * still gets instant filtering, because it has nothing to do with 3D.
+ */
+(function initDeviceDrawer() {
+  const drawer = document.getElementById("device-drawer");
+  if (!drawer) {
+    return;
+  }
+  const search = document.getElementById("device-search");
+  const kindFilter = document.getElementById("device-kind-filter");
+  const statusFilter = document.getElementById("device-status-filter");
+  const floorFilter = document.getElementById("device-floor-filter");
+  const submit = document.getElementById("device-filter-submit");
+  const noResults = document.getElementById("device-no-results");
+  const rows = Array.from(drawer.querySelectorAll(".device-row-wrap"));
+
+  if (submit) {
+    submit.hidden = true;
+  }
+
+  function apply() {
+    const needle = (search ? search.value : "").trim().toLowerCase();
+    const kind = kindFilter ? kindFilter.value : "";
+    const status = statusFilter ? statusFilter.value : "";
+    const floor = floorFilter ? floorFilter.value : "";
+    let visibleCount = 0;
+
+    rows.forEach((row) => {
+      const matches =
+        (!needle || row.dataset.search.includes(needle)) &&
+        (!kind || row.dataset.kind === kind) &&
+        (!status || row.dataset.status === status) &&
+        (!floor || row.dataset.floor === floor);
+      row.hidden = !matches;
+      if (matches) {
+        visibleCount += 1;
+      }
+    });
+
+    // A room whose devices are all filtered out is noise while searching, but
+    // meaningful while browsing — same rule the server applies.
+    const filtering = Boolean(needle || kind || status);
+    drawer.querySelectorAll(".room-group").forEach((group) => {
+      const groupRows = group.querySelectorAll(".device-row-wrap");
+      const anyVisible = Array.from(groupRows).some((row) => !row.hidden);
+      const floorMatches = !floor || group.dataset.floor === floor;
+      group.hidden = !floorMatches || (filtering && !anyVisible);
+    });
+
+    if (noResults) {
+      noResults.hidden = visibleCount > 0;
+    }
+  }
+
+  [search, kindFilter, statusFilter, floorFilter].forEach((control) => {
+    if (!control) {
+      return;
+    }
+    control.addEventListener("input", apply);
+    control.addEventListener("change", apply);
+  });
+
+  // Enter in the search box would otherwise submit the form and round-trip
+  // for a result that's already on screen.
+  drawer.querySelector(".drawer__filters").addEventListener("submit", (event) => {
+    event.preventDefault();
+    apply();
+  });
+
+  apply();
+})();

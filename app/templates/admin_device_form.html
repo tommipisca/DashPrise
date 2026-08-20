@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+
+{% set heading = t('admin.devices.edit') if mode == 'edit' else t('admin.devices.new') %}
+
+{% block title %}DashPrise — {{ heading }}{% endblock %}
+
+{% block content %}
+  <p class="back-link-wrap"><a class="back-link" href="/admin/devices">&larr; {{ t('admin.devices.title') }}</a></p>
+
+  <section class="hero hero--compact"><h1>{{ heading }}</h1></section>
+
+  {% if errors %}
+    <div class="alert" role="alert">
+      <ul class="form-errors">
+        {% for e in errors %}<li>{{ t(e) }}</li>{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <form method="post"
+        action="{% if mode == 'edit' %}/admin/devices/{{ target.id }}{% else %}/admin/devices{% endif %}"
+        class="stack-form">
+
+    <div class="field">
+      <label for="name">{{ t('admin.devices.name') }}</label>
+      <input type="text" id="name" name="name" value="{{ form.name }}" required autofocus>
+    </div>
+
+    <div class="field">
+      <label for="kind">{{ t('admin.devices.kind') }}</label>
+      <select id="kind" name="kind">
+        {% for k in kinds %}
+          <option value="{{ k }}"{% if k == form.kind %} selected{% endif %}>{{ t('devices.kind.' + k) }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="model">{{ t('admin.devices.model') }}</label>
+      <input type="text" id="model" name="model" value="{{ form.model }}">
+    </div>
+
+    <div class="field">
+      <label for="room_id">{{ t('admin.devices.room') }}</label>
+      <select id="room_id" name="room_id" required>
+        <option value="">—</option>
+        {% for room in rooms %}
+          <option value="{{ room.id }}"{% if form.room_id == room.id|string %} selected{% endif %}>
+            {{ room.name }} · {{ t('devices.floor', floor=room.floor) }}
+            ({{ '%.1f'|format(room.width) }} × {{ '%.1f'|format(room.depth) }} m)
+          </option>
+        {% endfor %}
+      </select>
+      {# The room's size is shown above because x/z below must fall inside it —
+         the server rejects a position that would float through a wall. #}
+    </div>
+
+    <div class="field">
+      <span class="field-label">{{ t('admin.devices.position') }}</span>
+      <div class="field-row">
+        <label class="visually-hidden" for="x">X</label>
+        <input type="number" step="0.1" min="0" id="x" name="x" value="{{ form.x }}" required>
+        <label class="visually-hidden" for="z">Z</label>
+        <input type="number" step="0.1" min="0" id="z" name="z" value="{{ form.z }}" required>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="mount">{{ t('admin.devices.mount') }}</label>
+      <select id="mount" name="mount">
+        {% for m in mounts %}
+          <option value="{{ m }}"{% if m == form.mount %} selected{% endif %}>{{ t('admin.devices.mount.' + m) }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <fieldset class="field">
+      <legend class="field-label">{{ t('admin.devices.endpoints') }}</legend>
+      <p class="field-hint">{{ t('admin.devices.endpoints_hint') }}</p>
+      {% for endpoint in form.endpoints %}
+        <div class="field-row">
+          <label class="visually-hidden" for="endpoint_label_{{ loop.index0 }}">{{ t('admin.devices.endpoint_label') }}</label>
+          <input type="text" id="endpoint_label_{{ loop.index0 }}" name="endpoint_label"
+                 value="{{ endpoint.label }}" placeholder="{{ t('admin.devices.endpoint_label') }}">
+          <label class="visually-hidden" for="endpoint_value_{{ loop.index0 }}">{{ t('admin.devices.endpoint_value') }}</label>
+          <input type="text" id="endpoint_value_{{ loop.index0 }}" name="endpoint_value"
+                 value="{{ endpoint.value }}" placeholder="{{ t('admin.devices.endpoint_value') }}">
+          {# The checkbox carries its ROW INDEX, because a checkbox list only
+             submits the checked ones — the index is what pairs it back up. #}
+          <label class="weekday-check">
+            <input type="checkbox" name="endpoint_copyable" value="{{ loop.index0 }}"
+                   {% if endpoint.copyable %}checked{% endif %}>
+            <span>{{ t('admin.devices.endpoint_copyable') }}</span>
+          </label>
+        </div>
+      {% endfor %}
+    </fieldset>
+
+    <fieldset class="field">
+      <legend class="field-label">{{ t('admin.devices.supplies') }}</legend>
+      <p class="field-hint">{{ t('admin.devices.supplies_hint') }}</p>
+      {% for supply in form.supplies %}
+        <div class="field-row">
+          <label class="visually-hidden" for="supply_label_{{ loop.index0 }}">{{ t('admin.devices.supply_label') }}</label>
+          <input type="text" id="supply_label_{{ loop.index0 }}" name="supply_label"
+                 value="{{ supply.label }}" placeholder="{{ t('admin.devices.supply_label') }}">
+          <label class="visually-hidden" for="supply_level_{{ loop.index0 }}">{{ t('admin.devices.supply_level') }}</label>
+          <input type="number" min="0" max="100" id="supply_level_{{ loop.index0 }}"
+                 name="supply_level" value="{{ supply.level }}">
+          <label class="visually-hidden" for="supply_unit_{{ loop.index0 }}">{{ t('admin.devices.supply_unit') }}</label>
+          <input type="text" id="supply_unit_{{ loop.index0 }}" name="supply_unit"
+                 value="{{ supply.unit }}" placeholder="%">
+        </div>
+      {% endfor %}
+    </fieldset>
+
+    <fieldset class="field">
+      <legend class="field-label">{{ t('admin.devices.access') }}</legend>
+      <p class="field-hint">{{ t('admin.devices.access_hint') }}</p>
+      <div class="weekday-picker">
+        {% for r in roles %}
+          <label class="weekday-check">
+            <input type="checkbox" name="access" value="{{ r }}"
+                   {% if r in form.access %}checked{% endif %}>
+            <span>{{ t('role.' + r) }}</span>
+          </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <div class="field">
+      <label for="notes">{{ t('admin.devices.notes') }}</label>
+      <textarea id="notes" name="notes" rows="2">{{ form.notes }}</textarea>
+    </div>
+
+    <div class="action-row">
+      <button type="submit" class="btn btn-primary">{{ heading }}</button>
+      <a class="btn btn-secondary" href="/admin/devices">{{ t('admin.cancel') }}</a>
+    </div>
+  </form>
+{% endblock %}

@@ -32,6 +32,25 @@ def facility_payload(facility) -> dict:
     }
 
 
+def device_payload(device) -> dict:
+    """Canonical shape for a "device_update" WebSocket broadcast.
+
+    Lives here beside facility_payload() for exactly the reason recorded
+    above: two call sites building the same message independently is how the
+    facility broadcast once drifted on a key name and silently broke the live
+    UI. One helper, one shape.
+
+    Both message types travel over the SAME ConnectionManager, so every
+    client has to dispatch on "type" and ignore what isn't theirs (see
+    static/app.js and static/office3d.js).
+    """
+    return {
+        "type": "device_update",
+        "device_id": device.id,
+        "status": device.status.value,
+    }
+
+
 class ConnectionManager:
     def __init__(self) -> None:
         self._connections: set = set()

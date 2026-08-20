@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block title %}DashPrise — {{ t('admin.devices.title') }}{% endblock %}
+
+{% block content %}
+  <p class="back-link-wrap"><a class="back-link" href="/dashboard">&larr; {{ t('home.back') }}</a></p>
+
+  <section class="hero hero--compact">
+    <div class="section-head">
+      <h1>{{ t('admin.devices.title') }}</h1>
+      <a class="btn btn-primary btn-sm" href="/admin/devices/new">{{ t('admin.devices.new') }}</a>
+    </div>
+    <p>{{ t('admin.devices.subtitle') }}</p>
+  </section>
+
+  {# This page is the admin's work queue as much as the inventory, so open
+     faults come first — an out-of-service printer outranks a device list. #}
+  <section class="detail-panel{% if not open_issues %} detail-panel--plain{% endif %}">
+    <h2 class="eyebrow">{{ t('admin.devices.open_faults') }}</h2>
+    {% if open_issues %}
+      <ul class="detail-history">
+        {% for row in open_issues %}
+          <li>
+            <a href="/dashboard/devices/{{ row.device.id }}">{{ row.device.name }}</a>
+            <span>{{ row.issue.detected_at.strftime('%Y-%m-%d %H:%M') }} UTC</span>
+            <span>
+              {% if row.issue.assigned_to %}
+                {{ t('devices.issue_assigned_to', name=row.issue.assigned_to) }}
+              {% else %}
+                <em>{{ t('devices.issue_unassigned') }}</em>
+              {% endif %}
+            </span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="field-hint">{{ t('admin.devices.no_open_faults') }}</p>
+    {% endif %}
+  </section>
+
+  {% for entry in rooms %}
+    <section class="room-group">
+      <h2 class="room-group__title">
+        {{ entry.room.name }}
+        <span class="room-group__floor">{{ t('devices.floor', floor=entry.room.floor) }}</span>
+      </h2>
+      {% if entry.devices %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>{{ t('admin.devices.name') }}</th>
+                <th>{{ t('admin.devices.kind') }}</th>
+                <th>{{ t('admin.devices.model') }}</th>
+                <th>{{ t('admin.devices.position') }}</th>
+                <th class="data-table__actions">{{ t('admin.col_actions') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for device in entry.devices %}
+                <tr>
+                  <td>{{ device.name }}</td>
+                  <td><span class="role-pill">{{ t('devices.kind.' + device.kind.value) }}</span></td>
+                  <td>{{ device.model or '—' }}</td>
+                  <td class="data-table__mono">{{ '%.1f'|format(device.x) }} × {{ '%.1f'|format(device.z) }} · {{ t('admin.devices.mount.' + device.mount) }}</td>
+                  <td class="data-table__actions">
+                    <a class="btn btn-secondary btn-sm" href="/admin/devices/{{ device.id }}/edit">{{ t('admin.action_edit') }}</a>
+                    {# data-confirm = the in-app dialog message (see app.js). #}
+                    <form method="post" action="/admin/devices/{{ device.id }}/delete" class="inline-form"
+                          data-confirm="{{ t('admin.devices.delete_confirm') }}">
+                      <button type="submit" class="btn btn-danger btn-sm">{{ t('admin.action_delete') }}</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="field-hint">{{ t('devices.empty_room') }}</p>
+      {% endif %}
+    </section>
+  {% endfor %}
+
+  {% include "_confirm_dialog.html" %}
+{% endblock %}

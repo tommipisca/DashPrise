@@ -50,6 +50,12 @@
   --color-alarm-contrast: #ffffff; /* 5.44:1 on --color-alarm */
 
   /* Map */
+  /* Devices: a device that can't be reached at all. Aliased to the muted
+     text colour rather than given its own hex, so it tracks the theme
+     automatically and inherits its already-verified contrast
+     (6.28:1 on surface light / 7.18:1 dark). */
+  --color-offline: var(--color-text-muted);
+
   --map-inert: #ccd4e0;           /* non-tracked regions (decorative) */
   --map-stroke: var(--color-surface);
   --map-selection: var(--color-text); /* high-contrast selection border */
@@ -1161,6 +1167,11 @@ a.dash-card:hover::after { transform: scaleX(1); }
   box-shadow: var(--shadow-sm);
   margin-bottom: var(--space-5);
 }
+/* Informational panels. .detail-panel's default rail is alarm red because the
+   pattern was born on the site-detail "active problem" panel; on a panel that
+   just states how to connect to a printer, red reads as an error. */
+.detail-panel--plain { border-left-color: var(--color-border-strong); }
+
 /* An active attention (warning) uses the amber accent instead of alarm red. */
 .detail-panel--warning { border-left-color: var(--color-warning); }
 /* A neutral panel (e.g. the leave-request form) — the accent rail, not alarm
@@ -1370,3 +1381,200 @@ a.dash-card:hover::after { transform: scaleX(1); }
 }
 .cal-legend__item { display: inline-flex; align-items: center; gap: var(--space-2); }
 .cal-legend .cal-chip { width: 1.75rem; height: 1rem; margin-top: 0; }
+
+/* The UA's `[hidden] { display: none }` loses to any class that sets `display`
+   (`.btn` is inline-flex), so an element hidden from JavaScript with
+   `el.hidden = true` would stay on screen. This is the standard reset for it.
+   Found by the devices smoke test: the drawer's "Apply" button, which exists
+   only for the no-JS path, was still showing once JS took over filtering. */
+[hidden] { display: none !important; }
+
+/* ---------------------------------------------------------------------------
+   Devices module
+   ---------------------------------------------------------------------------
+   The 3D office scene plus the drawer list beside it. The drawer carries the
+   whole module's function (the canvas is aria-hidden), so it gets the same
+   card/rail/status treatment the sites and employees lists use rather than a
+   look of its own — one system, four modules.
+
+   New colour pairs introduced here: none. Device statuses reuse the verified
+   facility tokens (online -> --color-healthy, attention -> --color-warning,
+   error -> --color-alarm) and offline aliases --color-text-muted, whose
+   ratios are recorded at the top of this file for both themes.
+   --------------------------------------------------------------------------- */
+
+.status-dot.status-online { background: var(--color-healthy); color: var(--color-healthy); }
+.status-dot.status-attention { background: var(--color-warning); color: var(--color-warning); }
+.status-dot.status-error { background: var(--color-alarm); color: var(--color-alarm); }
+.status-dot.status-offline { background: var(--color-offline); color: var(--color-offline); }
+
+/* An out-of-service device blinks like an unattended alarm does — same
+   indicator language, same motion-safety guard. */
+@media (prefers-reduced-motion: no-preference) {
+  .status-dot.status-error { animation: dp-pulse 1.4s ease-in-out infinite; }
+}
+
+/* --- the scene ----------------------------------------------------------- */
+/* Stays `hidden` until office3d.js has a working renderer, so a browser with
+   no WebGL never shows an empty grey slab. */
+.scene {
+  margin: var(--space-4) 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.scene canvas {
+  display: block;
+  width: 100%;
+  touch-action: none;   /* let OrbitControls own drag gestures on touch */
+}
+.scene__hint {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--color-border);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+
+/* --- the drawer ---------------------------------------------------------- */
+.drawer__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.drawer__filters .field { margin: 0; }
+
+.room-group { margin-bottom: var(--space-4); }
+.room-group__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  font-size: 1rem;
+}
+.room-group__floor {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.device-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.device-row-wrap { position: relative; }
+.device-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0.75rem var(--space-3);
+  text-decoration: none;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition-med), box-shadow var(--transition-med),
+    border-color var(--transition-fast);
+}
+.device-row:hover, .device-row:focus-visible { box-shadow: var(--shadow-md); }
+.device-row:focus-visible {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-ring), var(--shadow-md);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .device-row:hover, .device-row:focus-visible { transform: translateX(8px); }
+}
+/* Status rail, matching the facility cards' language. */
+.device-row-wrap[data-status="online"] .device-row { border-left-color: var(--color-healthy); }
+.device-row-wrap[data-status="attention"] .device-row { border-left-color: var(--color-warning); }
+.device-row-wrap[data-status="error"] .device-row { border-left-color: var(--color-alarm); }
+.device-row-wrap[data-status="offline"] .device-row { border-left-color: var(--color-offline); }
+.device-row__name { font-weight: 600; }
+
+/* The row the 3D scene is currently pointing at. */
+.device-row-wrap.is-focused .device-row {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-ring), var(--shadow-md);
+}
+
+@media (max-width: 640px) {
+  .device-row { grid-template-columns: 1fr; gap: var(--space-1); }
+  .device-row:hover, .device-row:focus-visible { transform: none; }
+}
+
+/* --- connection details -------------------------------------------------- */
+.endpoint-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.endpoint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.endpoint__label {
+  min-width: 11rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+}
+.endpoint__value {
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  padding: 0.15rem 0.45rem;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  /* A UNC path or a long driver name must wrap rather than push the panel
+     into a horizontal scroll. */
+  overflow-wrap: anywhere;
+}
+
+/* --- consumables --------------------------------------------------------- */
+.supply-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.supply {
+  display: grid;
+  grid-template-columns: minmax(8rem, 12rem) 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+.supply__label { font-size: 0.9rem; }
+/* The bar is decorative and aria-hidden: .supply__value beside it carries the
+   number, so a level is never communicated by width or colour alone. */
+.supply__bar {
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  overflow: hidden;
+}
+.supply__fill { display: block; height: 100%; background: var(--color-healthy); }
+.supply--low .supply__fill { background: var(--color-warning); }
+.supply__value {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+}
+.supply--low .supply__value { color: var(--color-text); font-weight: 600; }
+
+@media (max-width: 640px) {
+  .supply { grid-template-columns: 1fr auto; }
+  .supply__bar { grid-column: 1 / -1; }
+}
+
+/* --- faults -------------------------------------------------------------- */
+.issue-note {
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-2);
+  border-radius: var(--radius-sm);
+  /* Repeat reports are appended on their own lines (see devices.report_issue). */
+  white-space: pre-line;
+}

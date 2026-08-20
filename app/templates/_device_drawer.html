@@ -1,0 +1,98 @@
+{# The room-grouped device list.
+
+   THIS is the accessible interface for the module. The 3D canvas next to it
+   is aria-hidden — a WebGL scene cannot be navigated by assistive technology,
+   and pretending otherwise would be worse than admitting it — so everything
+   the module can do has to be reachable and operable from here with the
+   keyboard alone.
+
+   It is server-rendered and present in the DOM regardless of JavaScript, and
+   the filters are a plain GET form that the SERVER applies. With JS on,
+   office3d.js filters the same rows instantly and hides the submit button;
+   with JS off the button is the one that does the work. Either way the
+   filters actually filter — which matters, because for a keyboard or screen
+   reader user this list isn't a fallback, it's the module. #}
+
+<div class="drawer" id="device-drawer">
+  <form class="drawer__filters" method="get" action="/dashboard/devices">
+    <label class="field">
+      <span class="field-label">{{ t('devices.search') }}</span>
+      <input type="search" id="device-search" name="q" value="{{ filters.q }}"
+             placeholder="{{ t('devices.search') }}">
+    </label>
+    <label class="field">
+      <span class="field-label">{{ t('devices.filter_kind') }}</span>
+      <select id="device-kind-filter" name="kind">
+        <option value="">{{ t('devices.filter_all') }}</option>
+        {% for kind in kinds %}
+          <option value="{{ kind }}"{% if filters.kind == kind %} selected{% endif %}>
+            {{ t('devices.kind.' + kind) }}
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field">
+      <span class="field-label">{{ t('devices.filter_status') }}</span>
+      <select id="device-status-filter" name="status">
+        <option value="">{{ t('devices.filter_all') }}</option>
+        {% for status in statuses %}
+          <option value="{{ status }}"{% if filters.status == status %} selected{% endif %}>
+            {{ t('devices.status.' + status) }}
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field">
+      <span class="field-label">{{ t('devices.filter_floor') }}</span>
+      <select id="device-floor-filter" name="floor">
+        <option value="">{{ t('devices.filter_all') }}</option>
+        {% for floor in floors %}
+          <option value="{{ floor }}"{% if filters.floor == floor|string %} selected{% endif %}>
+            {{ t('devices.floor', floor=floor) }}
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="btn btn-secondary btn-sm" id="device-filter-submit">
+      {{ t('devices.filter_apply') }}
+    </button>
+  </form>
+
+  <div class="drawer__body">
+    {% for entry in rooms %}
+      <section class="room-group" data-floor="{{ entry.room.floor }}">
+        <h2 class="room-group__title">
+          {{ entry.room.name }}
+          <span class="room-group__floor">{{ t('devices.floor', floor=entry.room.floor) }}</span>
+        </h2>
+        {% if entry.devices %}
+          <ul class="device-list">
+            {% for device in entry.devices %}
+              <li class="device-row-wrap"
+                  data-device-id="{{ device.id }}"
+                  data-kind="{{ device.kind.value }}"
+                  data-status="{{ device.status.value }}"
+                  data-floor="{{ entry.room.floor }}"
+                  data-search="{{ (device.name ~ ' ' ~ (device.model or '') ~ ' ' ~ entry.room.name) | lower }}">
+                <a class="device-row" href="/dashboard/devices/{{ device.id }}">
+                  <span class="device-row__name">{{ device.name }}</span>
+                  <span class="role-pill">{{ t('devices.kind.' + device.kind.value) }}</span>
+                  <span class="status-pill">
+                    <span class="status-dot status-{{ device.status.value }}" aria-hidden="true"></span>
+                    {{ t('devices.status.' + device.status.value) }}
+                  </span>
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="field-hint">{{ t('devices.empty_room') }}</p>
+        {% endif %}
+      </section>
+    {% endfor %}
+    <p class="field-hint" id="device-no-results"
+       {% if rooms | selectattr('devices') | list %}hidden{% endif %}>
+      {{ t('devices.no_results') }}
+    </p>
+  </div>
+</div>

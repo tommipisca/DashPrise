@@ -22,6 +22,7 @@ from ..availability import (
     parse_work_days,
 )
 from ..database import get_session
+from ..devices import has_unattended_issue
 from ..leave import approved_user_ids_on
 from ..leave_calendar import CALENDAR_VIEW, build_calendar, resolve_view
 from ..models import Facility, FacilityStatus, LeaveRequest, LeaveStatus, Role, User
@@ -46,13 +47,19 @@ EMPLOYEE_VIEW_ROLES = (Role.MANAGER, Role.HR, Role.ADMIN)
 # per-role card lists below so the hrefs/ids stay in one place.
 _MY_LEAVE_CARD = {"id": "leave", "href": "/dashboard/leave", "available": True}
 _LEAVE_ADMIN_CARD = {"id": "leave_admin", "href": "/dashboard/leave/manage", "available": True}
+# Shared office equipment — every role gets it, because the person hunting for
+# the nearest printer might hold any of them. `alerts` is the string "devices"
+# rather than True so _section_cards.html can tell which feed should make this
+# particular card pulse (see has_device_issue below).
+_DEVICES_CARD = {"id": "devices", "href": "/dashboard/devices",
+                 "available": True, "alerts": "devices"}
 
 MANAGER_SECTIONS = [
     {"id": "sites", "href": "/dashboard/sites", "available": True, "alerts": True},
     {"id": "employees", "href": "/dashboard/employees", "available": True},
     _MY_LEAVE_CARD,
     {"id": "changelog", "href": None, "available": False},
-    {"id": "devices", "href": None, "available": False},
+    _DEVICES_CARD,
 ]
 
 # The admin landing cards. Admin is people/system administration: user
@@ -65,6 +72,8 @@ ADMIN_SECTIONS = [
     {"id": "employees", "href": "/dashboard/employees", "available": True},
     _LEAVE_ADMIN_CARD,
     _MY_LEAVE_CARD,
+    _DEVICES_CARD,
+    {"id": "devices_admin", "href": "/admin/devices", "available": True},
     {"id": "settings", "href": None, "available": False},
     {"id": "logs", "href": "/admin/logs", "available": True},
 ]
@@ -75,12 +84,14 @@ ADMIN_SECTIONS = [
 # alarm.
 FIELD_WORKER_SECTIONS = [
     {"id": "my_sites", "href": "/dashboard/my-sites", "available": True, "alerts": True},
+    _DEVICES_CARD,
     _MY_LEAVE_CARD,
 ]
 
 # Staff have no operational module (see README) — but they're employees, so
 # they get the "My leave" card too.
 STAFF_SECTIONS = [
+    _DEVICES_CARD,
     _MY_LEAVE_CARD,
 ]
 
@@ -91,6 +102,7 @@ HR_SECTIONS = [
     _LEAVE_ADMIN_CARD,
     {"id": "employees", "href": "/dashboard/employees", "available": True},
     _MY_LEAVE_CARD,
+    _DEVICES_CARD,
     {"id": "complaints", "href": None, "available": False},
 ]
 
@@ -119,6 +131,9 @@ def dashboard(
         has_alarm = session.exec(
             select(Facility).where(Facility.status == FacilityStatus.ALARM)
         ).first() is not None
+    # Same idea for the devices card: it pulses while some device has an open
+    # fault nobody has taken in charge. One cheap query, like has_alarm above.
+    has_device_issue = has_unattended_issue(session)
     return templates.TemplateResponse(
         request,
         "dashboard.html",
@@ -126,6 +141,7 @@ def dashboard(
             "user": user,
             "sections": _SECTIONS_BY_ROLE.get(user.role),
             "has_alarm": has_alarm,
+            "has_device_issue": has_device_issue,
         },
     )
 
