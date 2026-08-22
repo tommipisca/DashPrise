@@ -93,7 +93,7 @@ DashPrise/
 │   ├── templates/         # Jinja2 templates
 │   └── static/            # style.css (design tokens) + app.js
 ├── scripts/               # dev-only seeders (users, facilities, leave, resets)
-├── tests/                 # pytest unit tests (+ Playwright browser smoke tests)
+├── tests/                 # pytest unit tests (215, no browser or network needed)
 ├── requirements.txt / requirements-dev.txt
 └── README.md
 ```
