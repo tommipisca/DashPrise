@@ -4,11 +4,10 @@ Same shape and the same convention as app/leave.py and app/devices.py: parse
 and check the raw strings a form submits, and return **catalog keys** rather
 than sentences, so the caller renders them in the user's language.
 
-Why the registry is the manager's and not the admin's is recorded in
-docs/superpowers/specs/2026-08-20-site-registry-and-geographic-map-design.md;
-the short version is that a site's status comes from an external authoritative
-system, but *which contract we took on, for whom, and where* is a business
-decision no API produces.
+Why the registry is the manager's and not the admin's: a site's status comes
+from an external authoritative system, but *which contract we took on, for
+whom, and where* is a business decision no API produces, and the admin role is
+deliberately non-operational.
 """
 
 from datetime import date

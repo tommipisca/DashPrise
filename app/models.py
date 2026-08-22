@@ -141,10 +141,10 @@ class Facility(SQLModel, table=True):
       * the **registry** fields (address through notes) are business data:
         which contract we took on, for which client, where it physically is.
         No monitoring API produces those, so they are entered by a manager
-        (today, by scripts/seed_facilities.py — the management form is the
-        next increment). See docs/superpowers/specs/2026-08-20-site-registry-
-        and-geographic-map-design.md for why that ownership sits with the
-        manager rather than the admin.
+        through app/routers/sites_admin.py, or by scripts/seed_facilities.py
+        for a development database). That ownership sits with the manager
+        rather than the admin because the admin role is deliberately
+        non-operational — see app/site_registry.py.
 
     Every registry field is optional, so a site can exist before anyone has
     filled its details in, and so an existing database upgrades cleanly. The

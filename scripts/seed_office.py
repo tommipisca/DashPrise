@@ -2,11 +2,9 @@
 connection details for each, and their consumables.
 
 The layout is a plausible small industrial-plant company's premises rather
-than a real floor plan: Tommaso chose not to block the devices module on
-getting a real one (see
-docs/superpowers/specs/2026-08-20-devices-module-design.md). Because the
-geometry is data rather than a modelled asset, swapping in the real plan later
-means editing rows here, not rewriting the renderer.
+than a real floor plan, so the devices module could be built without waiting
+on one. Because the geometry is data rather than a modelled asset, swapping in
+a real plan later means editing rows here, not rewriting the renderer.
 
 Metres throughout. Origin at the building's south-west corner; x runs east, z
 runs north, y is up (Three.js convention — see app/devices.py). Floor 0 is the
