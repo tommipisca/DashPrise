@@ -364,5 +364,16 @@
   "sites.error_plant_type": "That is not a plant type DashPrise knows.",
   "sites.error_capacity": "Installed capacity must be a positive number.",
   "sites.error_date": "The commissioning date must be a real date (YYYY-MM-DD).",
-  "sites.error_open_episode": "That site has an open episode. Resolve it before decommissioning the site."
+  "sites.error_open_episode": "That site has an open episode. Resolve it before decommissioning the site.",
+  "login.error_locked": "Too many failed attempts. Try again in {minutes} minutes.",
+  "login.error_locked_permanent": "This account is locked. Contact an administrator to unlock it.",
+  "admin.col_status": "Status",
+  "admin.status_locked": "Locked",
+  "admin.status_active": "Active",
+  "admin.action_unlock": "Unlock",
+  "admin.unlock_confirm_title": "Unlock this account?",
+  "admin.unlock_confirm_body": "{name} will be able to sign in again immediately.",
+  "admin.unlocked": "Account unlocked.",
+  "admin.log_blocked": "Blocked",
+  "admin.log_unlock": "Unlocked by admin"
 }

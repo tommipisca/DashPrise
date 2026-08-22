@@ -4,6 +4,12 @@
 # Unit tests (see tests/, run with: pytest)
 pytest==9.1.1
 
+# Required by fastapi.testclient / starlette.testclient, which
+# tests/test_session_security.py uses to drive the real login flow —
+# cookies, redirects and the lockout — through the actual app. Test-only:
+# the application itself never imports httpx.
+httpx==0.28.1
+
 # Browser smoke tests (login flow, map interaction, i18n rendering).
 # After installing, fetch the browser once:
 #   python -m playwright install chromium

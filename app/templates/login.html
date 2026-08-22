@@ -13,7 +13,10 @@
     <p class="tagline">{{ t('login.tagline') }}</p>
 
     {% if error %}
-      <p class="alert" role="alert">{{ t(error) }}</p>
+      {# error_minutes is set only by the brute-force lockout messages, which
+         interpolate it; the ordinary "invalid credentials" message ignores
+         the extra parameter harmlessly. #}
+      <p class="alert" role="alert">{{ t(error, minutes=error_minutes) }}</p>
     {% endif %}
 
     <form method="post" action="/login" class="login-form">

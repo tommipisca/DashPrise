@@ -854,6 +854,25 @@ function handleDeleteConfirmSubmit(event) {
   if (message) {
     message.textContent = form.getAttribute("data-confirm") || "";
   }
+
+  // The dialog is shared, so every opening must set the wording explicitly —
+  // falling back to the defaults stamped on the dialog rather than to
+  // whatever the previous action left behind. Without this, unlocking an
+  // account offered a red "Delete" button, which is worse than no dialog.
+  const title = dialog.querySelector("#confirm-dialog-title");
+  if (title) {
+    title.textContent =
+      form.getAttribute("data-confirm-title") || dialog.dataset.defaultTitle || "";
+  }
+  const okButton = dialog.querySelector("[data-confirm-ok]");
+  if (okButton) {
+    okButton.textContent =
+      form.getAttribute("data-confirm-ok") || dialog.dataset.defaultOk || "";
+    const tone = form.getAttribute("data-confirm-tone") || "danger";
+    okButton.classList.toggle("btn-danger", tone === "danger");
+    okButton.classList.toggle("btn-primary", tone !== "danger");
+  }
+
   dialog.showModal();
 }
 

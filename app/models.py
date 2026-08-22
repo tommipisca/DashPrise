@@ -79,6 +79,23 @@ class User(SQLModel, table=True):
     work_start: time = Field(default=time(9, 0))
     work_end: time = Field(default=time(17, 0))
 
+    # --- brute-force lockout state (see app/rate_limit.py) ----------------
+    # The *temporary* lockout deliberately keeps no state here: it is counted
+    # from AccessEvent, so it applies identically to an address that has no
+    # account and can't be used to enumerate who works here. Only the
+    # escalation to a permanent lock needs a row to hang off, so only that
+    # lives on User.
+    #
+    # failed_lockouts counts CONSECUTIVE temporary lockouts; a successful
+    # login resets it to zero. When it reaches
+    # rate_limit.LOCKOUTS_BEFORE_PERMANENT, locked_at is stamped and the
+    # account stays out until an admin clears it (or scripts/unlock_user.py
+    # does, which is the escape hatch for an admin who locked themselves out
+    # and so has nobody left to ask).
+    failed_lockouts: int = Field(default=0)
+    # Null = not permanently locked. Naive UTC, matching AccessEvent.
+    locked_at: Optional[datetime] = Field(default=None)
+
 
 class FacilityStatus(str, Enum):
     """A site's current (simulated) state.
@@ -224,6 +241,24 @@ class AccessEvent(SQLModel, table=True):
     success: bool       # True = signed in, False = rejected
     user_id: Optional[int] = Field(default=None)  # soft ref, set on success
     ip: Optional[str] = Field(default=None)
+
+    # Finer-grained than `success`, which stays because the admin log and its
+    # tests are built on it. The distinction that MATTERS is failure vs
+    # blocked: rate_limit counts only real failures toward a lockout, so that
+    # attempts already rejected by a lockout can be recorded for the audit
+    # trail without extending the very lockout that rejected them.
+    #
+    # Nullable with NO default on purpose: rows written before this column
+    # existed read back as None, and event_kind() below derives their kind
+    # from `success` instead of mislabelling them all as failures.
+    kind: Optional[str] = Field(default=None)
+
+
+def event_kind(event: AccessEvent) -> str:
+    """The kind of an access event, tolerating rows predating `kind`."""
+    if event.kind:
+        return event.kind
+    return "success" if event.success else "failure"
 
 
 class Problem(SQLModel, table=True):

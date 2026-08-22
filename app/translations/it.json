@@ -364,5 +364,16 @@
   "sites.error_plant_type": "Non è un tipo di impianto previsto da DashPrise.",
   "sites.error_capacity": "La potenza installata deve essere un numero positivo.",
   "sites.error_date": "La data di messa in esercizio deve essere una data valida (AAAA-MM-GG).",
-  "sites.error_open_episode": "Quel sito ha un episodio aperto. Chiudilo prima di dismettere il sito."
+  "sites.error_open_episode": "Quel sito ha un episodio aperto. Chiudilo prima di dismettere il sito.",
+  "login.error_locked": "Troppi tentativi falliti. Riprova tra {minutes} minuti.",
+  "login.error_locked_permanent": "Questo account è bloccato. Contatta un amministratore per sbloccarlo.",
+  "admin.col_status": "Stato",
+  "admin.status_locked": "Bloccato",
+  "admin.status_active": "Attivo",
+  "admin.action_unlock": "Sblocca",
+  "admin.unlock_confirm_title": "Sbloccare questo account?",
+  "admin.unlock_confirm_body": "{name} potrà accedere di nuovo immediatamente.",
+  "admin.unlocked": "Account sbloccato.",
+  "admin.log_blocked": "Bloccato",
+  "admin.log_unlock": "Sbloccato da admin"
 }

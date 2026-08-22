@@ -24,8 +24,17 @@
             <tr>
               <td class="data-table__mono">{{ e.timestamp.strftime('%Y-%m-%d %H:%M') }} UTC</td>
               <td class="data-table__mono">{{ e.email }}</td>
+              {# Four kinds, not two: an attempt the lockout refused is not the
+                 same event as a wrong password, and an admin unlock is not a
+                 login at all. `kind` is derived so rows predating the column
+                 still render (see models.event_kind). #}
               <td>
-                {% if e.success %}
+                {% set kind = e.kind or ('success' if e.success else 'failure') %}
+                {% if kind == 'blocked' %}
+                  <span class="log-result log-result--warn">{{ t('admin.log_blocked') }}</span>
+                {% elif kind == 'unlock' %}
+                  <span class="log-result log-result--warn">{{ t('admin.log_unlock') }}</span>
+                {% elif e.success %}
                   <span class="log-result log-result--ok">{{ t('admin.log_success') }}</span>
                 {% else %}
                   <span class="log-result log-result--fail">{{ t('admin.log_failed') }}</span>

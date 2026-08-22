@@ -63,7 +63,22 @@ _SQLITE_COLUMN_MIGRATIONS = {
         # Facility model for why.
         "decommissioned_on": "DATE",
     },
+    # Brute-force lockout, added 2026-08-22 (see app/rate_limit.py).
+    "accessevent": {
+        # Nullable with no default so pre-existing rows stay None and
+        # models.event_kind() derives their kind from `success` — filling them
+        # with 'failure' would retroactively relabel every past success.
+        "kind": "TEXT",
+    },
 }
+
+# Columns the lockout state needs on `user`. Merged into the `user` entry
+# above rather than written inline there, purely so this addition reads as one
+# unit; the migration pass sees a single flat dict either way.
+_SQLITE_COLUMN_MIGRATIONS["user"].update({
+    "failed_lockouts": "INTEGER NOT NULL DEFAULT 0",
+    "locked_at": "DATETIME",
+})
 
 
 def init_db() -> None:

@@ -9,12 +9,14 @@ request, so revoking/changing an account takes effect immediately instead
 of waiting for a token to expire.
 """
 
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import Depends, HTTPException, Request
 from passlib.context import CryptContext
 from sqlmodel import Session
 
+from .config import LAST_SEEN_KEY, SESSION_IDLE_TIMEOUT
 from .database import get_session
 from .models import Role, User
 
@@ -65,6 +67,35 @@ class NotAuthenticatedException(Exception):
     """
 
 
+def _idle_expired(request: Request) -> bool:
+    """Whether this session has gone untouched past the idle timeout.
+
+    The timeout is enforced here rather than by the cookie's own lifetime
+    because a cookie can only express "expires at a fixed time", not "expires
+    after a period of inactivity". Both are used: config.SESSION_MAX_AGE caps
+    the total life of the cookie, this caps the gap between two requests.
+
+    Sliding, not fixed: every authenticated request pushes the deadline out,
+    so someone working all day is never interrupted, while a machine left
+    signed in and walked away from stops being signed in.
+    """
+    last_seen = request.session.get(LAST_SEEN_KEY)
+    now = datetime.now(timezone.utc).timestamp()
+
+    if last_seen is None:
+        # A session predating this field, or one just created. Start the
+        # clock rather than treating the absence as expiry — logging everyone
+        # out on deploy would be a rude way to ship a security improvement.
+        request.session[LAST_SEEN_KEY] = now
+        return False
+
+    if now - last_seen > SESSION_IDLE_TIMEOUT.total_seconds():
+        return True
+
+    request.session[LAST_SEEN_KEY] = now
+    return False
+
+
 def get_current_user(
     request: Request, session: Session = Depends(get_session)
 ) -> Optional[User]:
@@ -75,6 +106,15 @@ def get_current_user(
     user_id = request.session.get(SESSION_USER_KEY)
     if user_id is None:
         return None
+
+    if _idle_expired(request):
+        # Clear it rather than just returning None: leaving the stale user_id
+        # in the cookie would re-run this check on every subsequent request
+        # and, worse, leave a still-valid signed session sitting in a browser
+        # the app has already decided to sign out.
+        request.session.clear()
+        return None
+
     return session.get(User, user_id)
 
 

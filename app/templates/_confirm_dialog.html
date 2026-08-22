@@ -1,11 +1,25 @@
-{# In-app confirmation for deletes (replaces the browser's confirm()).
+{# In-app confirmation for destructive-ish actions (replaces confirm()).
    app.js intercepts a form[data-confirm] submit, fills the message and opens
    this native <dialog>; confirming submits the stashed form. Without JS, or
    without <dialog> support, the form just submits normally — see app.js.
 
    Extracted from admin_users.html so the devices admin screens share it
-   rather than carrying a second copy that can drift. #}
-<dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-dialog-title">
+   rather than carrying a second copy that can drift.
+
+   The wording defaults to deleting, because that is what every caller wanted
+   until the account-unlock action arrived. A form can override the heading
+   and the confirm button per action:
+
+     data-confirm-title  heading text
+     data-confirm-ok     confirm button label
+     data-confirm-tone   "danger" (default) or "primary"
+
+   The defaults live on the dialog element itself so app.js can restore them
+   when the next form doesn't override — otherwise one unlock would leave
+   every later delete dialog saying "Unlock". #}
+<dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-dialog-title"
+        data-default-title="{{ t('admin.delete_confirm') }}"
+        data-default-ok="{{ t('admin.action_delete') }}">
   <form method="dialog" class="confirm-dialog__inner">
     <h2 id="confirm-dialog-title">{{ t('admin.delete_confirm') }}</h2>
     <p class="confirm-dialog__message"></p>

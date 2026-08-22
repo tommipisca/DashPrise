@@ -23,6 +23,7 @@
           <th>{{ t('admin.col_name') }}</th>
           <th>{{ t('admin.col_email') }}</th>
           <th>{{ t('admin.col_role') }}</th>
+          <th>{{ t('admin.col_status') }}</th>
           <th class="data-table__actions">{{ t('admin.col_actions') }}</th>
         </tr>
       </thead>
@@ -37,8 +38,29 @@
             </td>
             <td class="data-table__mono">{{ u.email }}</td>
             <td><span class="role-pill">{{ t('role.' + u.role.value) }}</span></td>
+            {# Locked = the brute-force protection escalated this account after
+               two consecutive lockouts (app/rate_limit.py). Status is never
+               conveyed by colour alone — the label carries the meaning. #}
+            <td>
+              {% if u.locked_at %}
+                <span class="status-pill status-pill--locked">{{ t('admin.status_locked') }}</span>
+              {% else %}
+                <span class="status-pill">{{ t('admin.status_active') }}</span>
+              {% endif %}
+            </td>
             <td class="data-table__actions">
               <a class="btn btn-secondary btn-sm" href="/admin/users/{{ u.id }}/edit">{{ t('admin.action_edit') }}</a>
+              {% if u.locked_at %}
+                {# Overrides the shared dialog's delete wording — unlocking
+                   restores access, so it is neither destructive nor red. #}
+                <form method="post" action="/admin/users/{{ u.id }}/unlock" class="inline-form"
+                      data-confirm="{{ t('admin.unlock_confirm_body', name=u.full_name) }}"
+                      data-confirm-title="{{ t('admin.unlock_confirm_title') }}"
+                      data-confirm-ok="{{ t('admin.action_unlock') }}"
+                      data-confirm-tone="primary">
+                  <button type="submit" class="btn btn-primary btn-sm">{{ t('admin.action_unlock') }}</button>
+                </form>
+              {% endif %}
               {# Delete is hidden for your own row and for the last admin —
                  the server enforces both too (routers/admin.py). #}
               {% if not is_self and not is_only_admin %}

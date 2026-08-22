@@ -6,7 +6,6 @@ Run locally with:
 
 import asyncio
 import logging
-import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -15,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlmodel import Session
 from starlette.middleware.sessions import SessionMiddleware
 
+from . import config
 from .auth import NotAuthenticatedException
 from .database import engine, init_db
 from .device_simulation import run_device_simulation_loop
@@ -33,16 +33,14 @@ from .simulation import run_simulation_loop
 
 logger = logging.getLogger("dashprise")
 
-# The session cookie is signed with this key; anyone who knows it can
-# forge a logged-in session for any user, so it MUST be provided via the
-# environment in any real deployment. The hardcoded fallback exists only
-# so the README's one-command local run works out of the box — and if it
-# ends up being the one in use, we log a loud warning instead of failing
-# silently, since a self-hosted instance booted without SECRET_KEY set
-# would otherwise be trivially impersonatable.
-_DEV_SECRET_KEY = "dev-secret-key-change-me"
-SECRET_KEY = os.environ.get("SECRET_KEY") or _DEV_SECRET_KEY
-if SECRET_KEY == _DEV_SECRET_KEY:
+# The session cookie is signed with this key; anyone who knows it can forge a
+# logged-in session for any user. With DASHPRISE_ENV=production, resolving it
+# RAISES rather than falling back — see app/config.py for why a crash at boot
+# beats a warning in a log. Outside production the built-in development key
+# still applies, so the README's one-command local run needs no setup, and the
+# warning below stays as the reminder.
+SECRET_KEY = config.resolve_secret_key()
+if SECRET_KEY == config.DEV_SECRET_KEY:
     logger.warning(
         "SECRET_KEY is not set — falling back to the insecure built-in "
         "development key. Set the SECRET_KEY environment variable before "
@@ -82,17 +80,23 @@ async def lifespan(app: FastAPI):
             pass
 
 
-app = FastAPI(title="DashPrise", lifespan=lifespan)
+# docs_kwargs() withholds /docs, /redoc and /openapi.json in production, where
+# publishing the full route map serves nobody but an attacker.
+app = FastAPI(title="DashPrise", lifespan=lifespan, **config.docs_kwargs())
 
-# Signs the session cookie so the browser can't tamper with it. The key
-# is resolved and validated above. same_site="lax" means the cookie is
-# not sent on cross-site POST requests, which is what protects the
-# acknowledge and logout actions from CSRF without needing a separate
-# anti-CSRF token.
+# Signs the session cookie so the browser can't tamper with it. The key is
+# resolved and validated above. The rest comes from config.session_cookie_kwargs():
+# same_site="lax" means the cookie is not sent on cross-site POST requests,
+# which is what protects the acknowledge and logout actions from CSRF without
+# needing a separate anti-CSRF token; https_only marks it Secure in production
+# only (a Secure cookie is never sent over the plain HTTP used locally); and
+# max_age caps how long a session can live at all. The complementary idle
+# timeout lives in auth.get_current_user, since a cookie cannot express
+# "expires after inactivity" by itself.
 app.add_middleware(
     SessionMiddleware,
     secret_key=SECRET_KEY,
-    same_site="lax",
+    **config.session_cookie_kwargs(),
 )
 
 app.mount("/static", StaticFiles(directory="app/static"), name="static")

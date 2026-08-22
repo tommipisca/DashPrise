@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlmodel import Session, select
 
+from .. import rate_limit
 from ..access_log import DEFAULT_LIMIT, recent_events
 from ..auth import hash_password, require_role
 from ..availability import parse_time, parse_work_days
@@ -239,6 +240,31 @@ def delete_user(
         )
     session.delete(target)
     session.commit()
+    return RedirectResponse("/admin/users", status_code=303)
+
+
+@router.post("/admin/users/{user_id}/unlock")
+def unlock_user(
+    user_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+    admin: User = Depends(require_role(Role.ADMIN)),
+):
+    """Lift the permanent lock the brute-force protection applied.
+
+    This is the ONLY way back in for a locked account from inside the app,
+    which is the trade Tommaso chose over an auto-expiring lock: recovery is
+    bounded by how fast an admin answers rather than by a fixed timer. The
+    one case it cannot cover — the last admin locking themselves out, with
+    nobody left to click this — is what scripts/unlock_user.py is for.
+    """
+    target = session.get(User, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="User not found.")
+    # No-op rather than an error if they aren't locked: two admins clearing
+    # the same account shouldn't produce a confusing failure for the second.
+    if target.locked_at is not None:
+        rate_limit.unlock(session, target, unlocked_by=admin.email)
     return RedirectResponse("/admin/users", status_code=303)
 
 

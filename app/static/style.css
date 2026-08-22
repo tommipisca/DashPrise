@@ -1286,6 +1286,14 @@ a.dash-card:hover::after { transform: scaleX(1); }
   letter-spacing: 0.04em;
   color: var(--color-text-muted);
 }
+/* An account the brute-force protection locked (app/rate_limit.py). Same
+   alarm red as .log-result--fail, which is >= 5.4:1 on the surface colour in
+   both themes; the text label carries the meaning either way, so the colour
+   is reinforcement and never the sole signal. */
+.status-pill--locked {
+  color: var(--color-alarm);
+  font-weight: 700;
+}
 
 .detail-panel {
   max-width: 40rem;

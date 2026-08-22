@@ -14,9 +14,19 @@ from .models import AccessEvent
 DEFAULT_LIMIT = 200
 
 
-def record_access_event(session: Session, *, email, success, user_id=None, ip=None):
-    """Persist one login attempt. Returns the stored event."""
-    event = AccessEvent(email=email, success=success, user_id=user_id, ip=ip)
+def record_access_event(session: Session, *, email, success, user_id=None, ip=None,
+                        kind=None):
+    """Persist one login attempt. Returns the stored event.
+
+    `kind` distinguishes a genuine failure from an attempt the brute-force
+    lockout already refused (see app/rate_limit.py); it defaults from
+    `success` so existing callers keep working unchanged. The distinction
+    matters because only genuine failures count toward a lockout.
+    """
+    if kind is None:
+        kind = "success" if success else "failure"
+    event = AccessEvent(email=email, success=success, user_id=user_id, ip=ip,
+                        kind=kind)
     session.add(event)
     session.commit()
     session.refresh(event)
