@@ -68,6 +68,26 @@ The app will be available at `http://127.0.0.1:8000`. Log in with one of the acc
 
 Everyone also has a **"My leave"** page. On first run a SQLite database is created at `dashprise.db` (excluded from git). Catalogs are loaded once at import, so a `.json` translation edit needs a server restart (`--reload` watches `*.py` only; use `--reload-include "*.json"` to hot-reload them).
 
+## Run with Docker
+
+The same development setup in one command, with no virtual environment to manage (needs [Docker](https://docs.docker.com/get-docker/) with Compose):
+
+```bash
+docker compose up --build        # seed the dev data and start on http://localhost:8000
+docker compose run --rm tests    # run the test suite
+docker compose down -v           # stop, and delete the dev database
+```
+
+The seed scripts run on every start and skip whatever already exists, so the accounts above work right away. The code under `app/` and `scripts/` is mounted into the container: edits (translation catalogs included) reload the server without a rebuild; rebuild with `--build` only after changing the requirements. The database lives in a Docker volume, separate from a local `dashprise.db`.
+
+For a deployment, `docker build -t dashprise .` produces a production image (`DASHPRISE_ENV=production`, no reload, no seed data). It refuses to start without a private `SECRET_KEY`, and the database should go on a volume mounted at `/data`:
+
+```bash
+docker run -d -p 8000:8000 -e SECRET_KEY=<a long random value> -v dashprise-data:/data dashprise
+```
+
+The production image seeds nothing, but `scripts/` is included so they can be run with `docker exec <container> python scripts/...`. Keep in mind that `seed_users.py` creates the development accounts with their well-known passwords: fine for a trial run, not for a real instance.
+
 ## Project structure
 
 ```

@@ -1,0 +1,30 @@
+# Keep the build context to what the image needs.
+.git
+.gitignore
+.venv
+venv
+env
+__pycache__
+*.py[cod]
+.pytest_cache
+.cache
+
+# Local databases (they hold password hashes) and secrets
+*.db
+*.sqlite
+*.sqlite3
+instance
+.env
+
+# Editor and assistant files
+.vscode
+.idea
+.claude
+CLAUDE.md
+CLAUDE.local.md
+.mcp.json
+
+# Docker files themselves
+Dockerfile
+compose.yaml
+.dockerignore

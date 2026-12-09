@@ -1,0 +1,55 @@
+# Development setup.
+#
+#   docker compose up --build        start the app on http://localhost:8000
+#   docker compose run --rm tests    run the test suite
+#   docker compose down -v           stop and delete the dev database
+#
+# The app's code is mounted from this folder, so edits reload the server
+# without rebuilding. Rebuild (--build) only after changing requirements.
+
+services:
+  app:
+    build:
+      context: .
+      target: dev
+    ports:
+      - "8000:8000"
+    environment:
+      DASHPRISE_ENV: development
+      # Bind mounts from Windows/macOS don't deliver file-change events into
+      # the container, so the reloader has to poll.
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      - ./app:/app/app
+      - ./scripts:/app/scripts
+      - dashprise-data:/data
+    # The seed scripts are idempotent: they fill an empty database with the
+    # development accounts and sample data, and skip what already exists.
+    command:
+      - sh
+      - -c
+      - >-
+        python scripts/seed_users.py &&
+        python scripts/seed_facilities.py &&
+        python scripts/seed_office.py &&
+        python scripts/seed_leave.py &&
+        exec uvicorn app.main:app --host 0.0.0.0 --port 8000
+        --reload --reload-include '*.json'
+
+  tests:
+    build:
+      context: .
+      target: dev
+    profiles: ["test"]
+    environment:
+      # The tests build their own in-memory databases; this only keeps the
+      # import-time engine away from the app's data volume.
+      DATABASE_URL: sqlite:////tmp/dashprise-test.db
+    volumes:
+      - ./app:/app/app
+      - ./scripts:/app/scripts
+      - ./tests:/app/tests
+    command: ["pytest", "-p", "no:cacheprovider"]
+
+volumes:
+  dashprise-data:
